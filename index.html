@@ -33,7 +33,7 @@ button:disabled, select:disabled { opacity: .35; }
 .sheet { display: none; position: absolute; left: 0; right: 0; bottom: 0; max-height: 75%; overflow-y: auto; background: rgba(18,18,18,.92); border-radius: 16px 16px 0 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); z-index: 10; }
 .sheet.open { display: block; }
 #textSheet { max-height: 55%; }
-.chips button.on, #beauty.on { background: #2d7ff9; }
+.chips button.on, #beauty.on, #arrow.on { background: #2d7ff9; }
 .sheet h2 { font-size: 15px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .row { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
 .row > span:first-child { width: 86px; flex: none; }
@@ -47,6 +47,7 @@ button:disabled, select:disabled { opacity: .35; }
 .primary { background: #2d7ff9; font-size: 17px; padding: 13px 26px; }
 #result video { max-width: 100%; max-height: 60%; min-height: 0; }
 a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; text-decoration: none; }
+#typeRow button { flex: none; padding: 9px 10px; }
 #app.live #top, #app.live #typeRow, #app.live #bar { display: none; }
 #app.live #timer { opacity: .6; }
 #cam { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
@@ -70,6 +71,7 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
     <textarea id="input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
     <div id="hint"></div>
     <button id="beauty" aria-pressed="false">뽀얗게</button>
+    <button id="arrow" aria-pressed="false">화살표</button>
     <button id="clear">지움</button>
   </div>
   <div id="bar">
@@ -100,6 +102,11 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
     <h2>색보정 <button class="close">닫기</button></h2>
     <div class="chips" id="presets"></div>
     <div id="sliders"></div>
+    <h2 style="margin-top:14px">손가락 화살표</h2>
+    <div class="chips" id="arrowStyles"></div>
+    <div class="row"><span>화살표 색</span><input type="color" id="aColor"></div>
+    <div class="row"><span>화살표 크기</span><input type="range" id="aSize" min="10" max="45"></div>
+    <div class="row"><span>화살표 진하기</span><input type="range" id="aAlpha" min="30" max="100"></div>
     <label class="row"><span>뽀얗기 정도</span><input type="range" id="smooth" min="10" max="100"></label>
   </div>
 
@@ -198,7 +205,7 @@ const PRESETS = {
 };
 const DEFAULTS = { res: '1080', ratio: '9:16', mirror: false, facing: 'environment', color: { ...ZERO },
   tSize: 5, tColor: '#222222', tStyle: 'none', tAlign: 'left', tLines: '2',
-  panel: 'glass', smooth: 60, bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, x: 0.5, y: 0.25 };
+  panel: 'glass', smooth: 60, aStyle: 'puffy', aColor: '#ff7fb0', aSize: 24, aAlpha: 80, bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, x: 0.5, y: 0.25 };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('tadakcam2') || '{}') }; } catch (e) {}
 S.color = { ...ZERO, ...S.color };
@@ -214,6 +221,10 @@ const EN = {
   '세로 9:16 (숏폼·릴스)': 'Vertical 9:16 (Shorts, Reels)', '가로 16:9 (유튜브)': 'Wide 16:9 (YouTube)',
   '세로 4:5 (인스타)': 'Vertical 4:5 (Instagram)', '정사각 1:1': 'Square 1:1',
   '4K·QHD는 휴대폰 성능에 따라 끊길 수 있어요. 처음에는 FHD를 권합니다.': '4K and QHD may stutter on some phones. Start with FHD.',
+  '화살표': 'Arrow', '손가락 화살표': 'Finger arrow', '화살표 색': 'Arrow color', '화살표 크기': 'Arrow size', '화살표 진하기': 'Arrow opacity',
+  '통통': 'Puffy', '하트': 'Heart', '반짝': 'Sparkle', '곡선': 'Curvy', '발바닥': 'Paw',
+  '손 인식 준비 중…': 'Loading hand tracking…', '검지만 펴고 가리키면 화살표가 나와요': 'Point with only your index finger',
+  '손 인식을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.': 'Could not load hand tracking. Check your connection.',
   '라이브 화면': 'Live view', '글자 초기화': 'Reset text', '펼친 책': 'Open book', '흐린 유리': 'Frosted', '단색': 'Solid', '편지지': 'Letter', '책': 'Book', '스프링 노트': 'Notebook', '메모지': 'Sticky note',
   '말풍선': 'Bubble', '컴퓨터 창': 'Window', '글자만': 'Text only', '줄 수': 'Lines', '1줄': '1 line', '2줄': '2 lines', '3줄': '3 lines',
   '4줄': '4 lines', '5줄': '5 lines', '배경 색': 'Fill color', '투명하게': 'See-through', '진하기': 'Opacity', '영역 너비': 'Width',
@@ -562,7 +573,9 @@ function frame(now) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   ctx.drawImage(glCanvas, 0, 0);
+  if (arrowOn) try { detect(performance.now()); } catch (e) { console.error(e); }
   drawText(performance.now());
+  drawArrow(performance.now());
   $('info').textContent = `${t('저장')} ${W}×${H} · ${t('카메라')} ${vw}×${vh}`;
 }
 
@@ -674,6 +687,134 @@ document.addEventListener('visibilitychange', () => {
   else video.play();
 });
 
+/* ---------- 손가락 화살표 ---------- */
+// 손 인식은 휴대폰 안에서만 처리한다(영상은 밖으로 보내지 않음). 켤 때 처음 한 번 내려받는다.
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+let arrowOn = false, landmarker, loading = false, lastDetect = 0, detectedTime = -1;
+const aim = { seen: 0, miss: 0, show: false, x: 0, y: 0, dx: 0, dy: -1 };
+
+async function loadHands() {
+  if (landmarker || loading) return;
+  loading = true; showHint();
+  try {
+    const { HandLandmarker, FilesetResolver } = await import(MP + '/vision_bundle.mjs');
+    const files = await FilesetResolver.forVisionTasks(MP + '/wasm');
+    const make = delegate => HandLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numHands: 2 });
+    landmarker = await make('GPU').catch(() => make('CPU'));
+  } catch (e) {
+    setArrow(false);
+    alert(t('손 인식을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'));
+  }
+  loading = false; showHint();
+}
+
+// 검지만 펴고 나머지는 접었는지
+function isPointing(w) {
+  const d = (a, b) => Math.hypot(w[a].x - w[b].x, w[a].y - w[b].y, w[a].z - w[b].z);
+  const reach = (tip, pip) => d(0, tip) / d(0, pip);
+  return reach(8, 6) > 1.2                                       // 검지는 펴고
+    && reach(12, 10) < 1.1 && reach(16, 14) < 1.1 && reach(20, 18) < 1.1 // 중지·약지·새끼는 접고
+    && Math.min(d(4, 5), d(4, 9), d(4, 10)) < d(0, 9) * .75;      // 엄지도 접기
+}
+// 카메라 좌표(0~1)를 저장 화면 좌표로 (잘라내기·좌우반전 반영)
+function toCanvas(pt) {
+  const va = video.videoWidth / video.videoHeight, ca = view.width / view.height;
+  const sx = va > ca ? ca / va : 1, sy = va > ca ? 1 : va / ca;
+  const px = (pt.x * 2 - 1) / sx * (S.mirror ? -1 : 1), qy = (1 - 2 * pt.y) / sy;
+  return [(px + 1) / 2 * view.width, (1 - qy) / 2 * view.height];
+}
+function detect(now) {
+  if (!landmarker || now - lastDetect < 60 || video.currentTime === detectedTime) return;
+  lastDetect = now; detectedTime = video.currentTime;
+  const r = landmarker.detectForVideo(video, now);
+  const i = (r.worldLandmarks || []).findIndex(isPointing);
+  if (i < 0) {
+    aim.seen = 0;
+    if (++aim.miss > 4) aim.show = false;
+    return;
+  }
+  const [bx, by] = toCanvas(r.landmarks[i][5]), [tx, ty] = toCanvas(r.landmarks[i][8]);
+  const len = Math.hypot(tx - bx, ty - by) || 1, dx = (tx - bx) / len, dy = (ty - by) / len;
+  const k = aim.show ? .55 : 1; // 떨림 줄이기
+  aim.x += (tx - aim.x) * k; aim.y += (ty - aim.y) * k;
+  aim.dx += (dx - aim.dx) * k; aim.dy += (dy - aim.dy) * k;
+  aim.miss = 0;
+  if (++aim.seen >= 2) aim.show = true;
+}
+
+/* 화살표 모양: 오른쪽을 향해 400×240 칸에 그린다 (꼬리 왼쪽, 뾰족한 끝 오른쪽) */
+function arrowPath(c, pts) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); }
+const blob = (c, color, pts) => { // 흰 테두리를 두른 둥글둥글한 모양
+  c.lineJoin = c.lineCap = 'round'; arrowPath(c, pts);
+  c.strokeStyle = '#fff'; c.lineWidth = 56; c.stroke();
+  c.strokeStyle = color; c.lineWidth = 36; c.stroke();
+  c.fillStyle = color; c.fill();
+};
+const shine = c => { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 14; c.lineCap = 'round'; c.beginPath(); c.moveTo(70, 100); c.lineTo(180, 100); c.stroke(); };
+const PLAIN = [[50, 90], [220, 90], [220, 45], [350, 120], [220, 195], [220, 150], [50, 150]];
+const emoji = (c, mark, x, y, size) => { c.font = `${size}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(mark, x, y); };
+const ARROWS = {
+  puffy: ['통통', (c, color) => { blob(c, color, PLAIN); shine(c); }],
+  heart: ['하트', (c, color) => {
+    blob(c, color, [[120, 100], [240, 100], [240, 55], [350, 120], [240, 185], [240, 140], [120, 140]]);
+    c.fillStyle = color; c.strokeStyle = '#fff'; c.lineWidth = 16;
+    c.beginPath(); c.moveTo(70, 180); c.bezierCurveTo(-25, 110, 25, 30, 70, 82); c.bezierCurveTo(115, 30, 165, 110, 70, 180); c.stroke(); c.fill();
+  }],
+  star: ['반짝', (c, color) => {
+    blob(c, color, PLAIN); shine(c);
+    c.fillStyle = '#ffe14d';
+    for (const [x, y, r] of [[62, 42, 34], [160, 200, 26], [335, 45, 22]]) {
+      c.beginPath();
+      for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .45 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+      c.closePath(); c.fill();
+    }
+  }],
+  curve: ['곡선', (c, color) => {
+    c.lineCap = c.lineJoin = 'round';
+    for (const [style, width] of [['#fff', 62], [color, 40]]) {
+      c.strokeStyle = style; c.lineWidth = width;
+      c.beginPath(); c.moveTo(50, 185); c.quadraticCurveTo(160, 30, 340, 120); c.stroke();
+      c.beginPath(); c.moveTo(262, 138); c.lineTo(345, 122); c.lineTo(305, 50); c.stroke();
+    }
+  }],
+  paw: ['발바닥', (c, color) => { blob(c, color, PLAIN); emoji(c, '🐾', 135, 122, 58); }],
+};
+const arrowImg = document.createElement('canvas'); arrowImg.width = 400; arrowImg.height = 240;
+let arrowKey = '';
+function drawArrow(now) {
+  if (!arrowOn || !aim.show) return;
+  if (arrowKey !== S.aStyle + S.aColor) { // 모양은 한 번만 그려 두고 투명도는 통째로 적용
+    arrowKey = S.aStyle + S.aColor;
+    const c = arrowImg.getContext('2d'); c.clearRect(0, 0, 400, 240); ARROWS[S.aStyle][1](c, S.aColor);
+  }
+  const unit = Math.min(view.width, view.height), w = unit * S.aSize / 100, h = w * .6;
+  const gap = unit * .03 + Math.sin(now / 180) * unit * .008; // 살짝 콩콩 움직임
+  ctx.save();
+  ctx.globalAlpha = S.aAlpha / 100;
+  ctx.translate(aim.x, aim.y); ctx.rotate(Math.atan2(aim.dy, aim.dx));
+  ctx.drawImage(arrowImg, gap, -h / 2, w, h);
+  ctx.restore();
+}
+function setArrow(on) {
+  arrowOn = on; aim.show = false; aim.seen = 0;
+  $('arrow').classList.toggle('on', on);
+  $('arrow').setAttribute('aria-pressed', on);
+  if (on) loadHands();
+  showHint();
+}
+$('arrow').onclick = () => setArrow(!arrowOn);
+$('arrow').addEventListener('pointerdown', e => e.preventDefault());
+const markArrow = () => document.querySelectorAll('#arrowStyles button').forEach(b => b.classList.toggle('on', b.dataset.id === S.aStyle));
+for (const [id, [name]] of Object.entries(ARROWS)) {
+  const b = document.createElement('button'); b.textContent = name; b.dataset.id = id;
+  b.onclick = () => { S.aStyle = id; save(); markArrow(); };
+  $('arrowStyles').append(b);
+}
+markArrow();
+for (const id of ['aColor', 'aSize', 'aAlpha']) { $(id).value = S[id]; $(id).oninput = () => { S[id] = $(id).value; save(); }; }
+
 /* ---------- 화면 조작 ---------- */
 input.addEventListener('input', () => { lastTyped = performance.now(); loadFont(); });
 input.addEventListener('compositionstart', () => composing = true);
@@ -683,6 +824,11 @@ $('clear').onclick = () => { input.value = ''; };
 /* ---------- 연결한 키보드 ---------- */
 let hasKeyboard = false;
 function showHint() {
+  if (typeof arrowOn !== 'undefined' && arrowOn) {
+    $('hint').textContent = t(loading ? '손 인식 준비 중…' : '검지만 펴고 가리키면 화살표가 나와요');
+    $('hint').classList.toggle('ok', !loading);
+    return;
+  }
   $('hint').textContent = t(hasKeyboard ? '키보드 연결됨 · Ctrl(⌘)+Enter 녹화 · Esc 지움' : '블루투스·C타입 키보드를 연결하고 아무 키나 눌러 보세요');
   $('hint').classList.toggle('ok', hasKeyboard);
 }
