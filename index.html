@@ -169,6 +169,7 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
       <option value="5">5초 뒤</option>
       <option value="10">10초 뒤</option>
     </select></div>
+    <div class="row"><span>오타 교정</span><input type="checkbox" id="tFix"></div>
     <div class="row"><span>커서 표시</span><input type="checkbox" id="tCursor"></div>
     <p style="font-size:12px;color:#999">타이핑 영역은 화면을 손가락으로 끌어서 옮기세요.</p>
     <button id="resetText" style="width:100%;margin-top:8px">글자 초기화</button>
@@ -214,7 +215,7 @@ const PRESETS = {
 };
 const DEFAULTS = { res: '1080', ratio: '9:16', mirror: false, facing: 'environment', color: { ...ZERO },
   tSize: 5, tColor: '#222222', tStyle: 'none', tAlign: 'left', tLines: '2',
-  panel: 'glass', smooth: 60, aWhen: 'palm', aTip: true, aStyle: 'puffy', aColor: '#ff7fb0', aSize: 24, aAlpha: 80, bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, ko: false, x: 0.5, y: 0.25 };
+  panel: 'glass', smooth: 60, aWhen: 'palm', aTip: true, aStyle: 'puffy', aColor: '#ff7fb0', aSize: 24, aAlpha: 80, bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, tFix: true, ko: false, x: 0.5, y: 0.25 };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('tadakcam2') || '{}') }; } catch (e) {}
 S.color = { ...ZERO, ...S.color };
@@ -245,7 +246,7 @@ const EN = {
   '뽀얗게': 'Smooth', '뽀얗기 정도': 'Smoothing',
   '크기': 'Size', '글자 색': 'Color', '모양': 'Style', '그림자': 'Shadow', '테두리': 'Outline',
   '글꼴': 'Font', '고딕': 'Sans', '명조': 'Serif', '타자기': 'Typewriter', '자동 지움': 'Auto clear', '안 함': 'Off',
-  '3초 뒤': 'After 3 s', '5초 뒤': 'After 5 s', '10초 뒤': 'After 10 s', '커서 표시': 'Cursor',
+  '3초 뒤': 'After 3 s', '5초 뒤': 'After 5 s', '10초 뒤': 'After 10 s', '커서 표시': 'Cursor', '오타 교정': 'Autocorrect',
   '타건 영상을 찍으면서 친 글자를': 'Film your keyboard typing,', '화면에 함께 녹화합니다.': 'and the words are recorded in the video.',
   '카메라 켜기': 'Start camera', '사진첩에 저장 / 공유': 'Save / Share', '파일로 내려받기': 'Download file', '다시 찍기': 'Record again',
   '밝기': 'Brightness', '대비': 'Contrast', '채도': 'Saturation', '색온도': 'Warmth', '색조': 'Tint',
@@ -890,9 +891,9 @@ $('aTip').checked = S.aTip; $('aTip').onchange = () => { S.aTip = $('aTip').chec
 for (const id of ['aColor', 'aSize', 'aAlpha']) { $(id).value = S[id]; $(id).oninput = () => { S[id] = $(id).value; save(); }; }
 
 /* ---------- 화면 조작 ---------- */
-input.addEventListener('input', () => { lastTyped = performance.now(); loadFont(); });
+input.addEventListener('input', e => { lastTyped = performance.now(); if (!e.isComposing) autocorrect(); loadFont(); });
 input.addEventListener('compositionstart', () => composing = true);
-input.addEventListener('compositionend', () => { composing = false; lastTyped = performance.now(); });
+input.addEventListener('compositionend', () => { composing = false; lastTyped = performance.now(); oldLength = input.value.length - 1; autocorrect(); });
 $('clear').onclick = () => { input.value = ''; };
 
 /* ---------- 앱 자체 한글 입력 (두벌식) ---------- */
@@ -966,6 +967,46 @@ function put(text) {
 $('hanyeong').onclick = () => { setKorean(!S.ko); focusInput(); };
 $('hanyeong').addEventListener('pointerdown', e => e.preventDefault());
 
+/* ---------- 오타 자동 교정 (휴대폰 안에서만 처리) ---------- */
+// 띄어쓰기·엔터·문장부호를 치는 순간 방금 쓴 단어를 고친다. 바로 Backspace를 누르면 원래대로.
+const KO_FIX = [ // [틀린 표기, 바른 표기] — 어느 문맥에서도 틀린 것만 넣는다
+  ['됬', '됐'], ['되요', '돼요'], ['되서', '돼서'], ['않되', '안 되'], ['않돼', '안 돼'], ['몇일', '며칠'], ['몇 일', '며칠'], ['왠만', '웬만'],
+  ['왠일', '웬일'], ['웬지', '왠지'], ['어의없', '어이없'], ['어의 없', '어이없'], ['금새', '금세'], ['오랫만', '오랜만'], ['설겆', '설거'],
+  ['역활', '역할'], ['희안', '희한'], ['어떻해', '어떡해'], ['할께', '할게'], ['갈께', '갈게'], ['줄께', '줄게'], ['볼께', '볼게'],
+  ['올께', '올게'], ['할꺼', '할 거'], ['뵈요', '봬요'], ['일일히', '일일이'], ['깨끗히', '깨끗이'], ['곰곰히', '곰곰이'], ['솔직이', '솔직히'],
+  ['궂이', '굳이'], ['제작년', '재작년'], ['잠궜', '잠갔'], ['담궜', '담갔'], ['들어나', '드러나'], ['가르켜', '가리켜'], ['건들이', '건드리'],
+  ['통채로', '통째로'], ['핼쓱', '핼쑥'], ['눈쌀', '눈살'], ['구렛나루', '구레나룻'], ['어따 대고', '얻다 대고'], ['안녕하세여', '안녕하세요'],
+  ['감사함니다', '감사합니다'], ['감사합니디', '감사합니다'], ['합니다ㅏ', '합니다'], ['습니다ㅏ', '습니다'],
+];
+const EN_FIX = { teh: 'the', adn: 'and', taht: 'that', hte: 'the', waht: 'what', thsi: 'this', wich: 'which', recieve: 'receive', thier: 'their',
+  definately: 'definitely', seperate: 'separate', occured: 'occurred', becuase: 'because', beacuse: 'because', freind: 'friend',
+  keybaord: 'keyboard', keyborad: 'keyboard', dont: "don't", doesnt: "doesn't", isnt: "isn't", im: "I'm", i: 'I' };
+let lastFix = null, oldLength = 0;
+function autocorrect() {
+  const v = input.value, grew = v.length > oldLength;
+  oldLength = v.length;
+  if (!S.tFix || composing || !grew) return;
+  const m = /(^|\s)([^\s.,!?]+)([\s.,!?])$/.exec(v);
+  if (!m) return;
+  let word = EN_FIX.hasOwnProperty(m[2]) ? EN_FIX[m[2]] : m[2];
+  for (const [bad, good] of KO_FIX) word = word.split(bad).join(good);
+  let head = v.slice(0, v.length - m[2].length - 1);
+  // 두 단어에 걸친 표현 (몇 일, 어의 없)
+  let text = head + word + m[3];
+  for (const [bad, good] of KO_FIX) if (bad.includes(' ') && text.slice(-bad.length - 3).includes(bad)) text = text.split(bad).join(good);
+  if (text === v) return;
+  lastFix = { before: v, after: text };
+  input.value = text; oldLength = text.length;
+  input.setSelectionRange(text.length, text.length);
+}
+// 고친 직후 Backspace: 내가 친 그대로 되돌리기
+function undoFix(e) {
+  if (e.key !== 'Backspace' || !lastFix || input.value !== lastFix.after) return false;
+  e.preventDefault();
+  input.value = lastFix.before; oldLength = input.value.length; lastFix = null;
+  return true;
+}
+
 /* ---------- 연결한 키보드 ---------- */
 let hasKeyboard = false;
 function showHint() {
@@ -985,6 +1026,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!e.repeat) $('rec').click(); return; }
   if (e.key === 'Escape') { e.preventDefault(); input.value = ''; closeSheets(); focusInput(); return; }
   if (document.activeElement !== input) { closeSheets(); focusInput(); }
+  if (undoFix(e)) return;
   if (hangulKey(e)) return;
   if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); input.select(); return; }
   // 글자는 항상 맨 끝에 이어 쓴다
@@ -1057,14 +1099,14 @@ setKorean(S.ko);
 // 친 글자를 비우고 글자 설정(모양·색·글꼴·위치)을 처음 상태로
 $('resetText').onclick = () => {
   input.value = '';
-  for (const k of ['panel', 'bgColor', 'bgClear', 'bgAlpha', 'bgWidth', 'bgRadius', 'tSize', 'tColor', 'tStyle', 'tAlign', 'tLines', 'tFont', 'tHide', 'tCursor', 'x', 'y']) {
+  for (const k of ['panel', 'bgColor', 'bgClear', 'bgAlpha', 'bgWidth', 'bgRadius', 'tSize', 'tColor', 'tStyle', 'tAlign', 'tLines', 'tFont', 'tHide', 'tCursor', 'tFix', 'x', 'y']) {
     S[k] = DEFAULTS[k];
     const el = $(k);
     if (el) { if (el.type === 'checkbox') el.checked = S[k]; else el.value = S[k]; }
   }
   save(); markPanel();
 };
-for (const id of ['res', 'ratio', 'mirror', 'tSize', 'tColor', 'tStyle', 'tFont', 'tHide', 'tCursor',
+for (const id of ['res', 'ratio', 'mirror', 'tSize', 'tColor', 'tStyle', 'tFont', 'tHide', 'tCursor', 'tFix',
   'tLines', 'tAlign', 'bgColor', 'bgClear', 'bgAlpha', 'bgWidth', 'bgRadius']) {
   const el = $(id), check = el.type === 'checkbox';
   if (check) el.checked = S[id]; else el.value = S[id];
