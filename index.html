@@ -712,7 +712,7 @@ async function loadHands() {
     const files = await FilesetResolver.forVisionTasks(MP + '/wasm');
     const make = delegate => HandLandmarker.createFromOptions(files, {
       baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numHands: 2,
-      minHandDetectionConfidence: .35, minHandPresenceConfidence: .35, minTrackingConfidence: .35 });
+      minHandDetectionConfidence: .25, minHandPresenceConfidence: .25, minTrackingConfidence: .25 });
     const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
     landmarker = apple ? await make('CPU') : await make('GPU').catch(() => make('CPU'));
   } catch (e) {
@@ -722,18 +722,10 @@ async function loadHands() {
   loading = false; showHint();
 }
 
-// 검지만 펴고 나머지는 접었는지
+// 검지가 나머지 손가락보다 뚜렷하게 멀리 뻗었는지 (휴대폰에서는 관절 각도가 흔들려 느슨하게 본다)
 function isPointing(w) {
-  const sub = (a, b) => [w[a].x - w[b].x, w[a].y - w[b].y, w[a].z - w[b].z];
-  const d = (a, b) => Math.hypot(...sub(a, b));
-  const bend = (mcp, pip, tip) => { // 가운데 마디에서 꺾인 각도
-    const u = sub(pip, mcp), v = sub(tip, pip);
-    return Math.acos(Math.max(-1, Math.min(1, (u[0]*v[0] + u[1]*v[1] + u[2]*v[2]) / (Math.hypot(...u) * Math.hypot(...v) || 1)))) * 180 / Math.PI;
-  };
-  const folded = mcp => (bend(mcp, mcp + 1, mcp + 3) > 50 || d(0, mcp + 3) < d(0, mcp + 1) * 1.1) && d(0, mcp + 3) < d(0, 8) * .85;
-  return bend(5, 6, 8) < 50 && d(0, 8) > d(0, 6) * 1.12       // 검지는 펴고
-    && folded(9) && folded(13) && folded(17)                  // 중지·약지·새끼는 접고
-    && d(4, 5) < d(0, 9) * 1.15;                              // 엄지는 크게 벌리지 않기
+  const d = (a, b) => Math.hypot(w[a].x - w[b].x, w[a].y - w[b].y, w[a].z - w[b].z);
+  return d(0, 8) > d(0, 6) * 1.08 && [12, 16, 20].every(tip => d(0, tip) < d(0, 8) * .85);
 }
 // 손바닥이 카메라를 향하는지. 인식기는 좌우반전 영상을 가정하므로 일반 영상에서는 'Left'가 실제 오른손
 function palmFacing(pts, label) {
@@ -805,7 +797,7 @@ function detect(now) {
   if (state !== handState) { handState = state; showHint(); }
   if (!found) {
     aim.seen = 0;
-    if (++aim.miss > 4) aim.show = false;
+    if (++aim.miss > 10) aim.show = false; // 잠깐 놓쳐도 0.7초쯤 유지
     return;
   }
   const [bx, by] = toCanvas(found.base), [tx, ty] = toCanvas(found.tip);
