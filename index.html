@@ -30,6 +30,8 @@ button:disabled, select:disabled { opacity: .35; }
 #rec.on { border-radius: 14px; }
 .sheet { display: none; position: absolute; left: 0; right: 0; bottom: 0; max-height: 75%; overflow-y: auto; background: rgba(18,18,18,.92); border-radius: 16px 16px 0 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); z-index: 10; }
 .sheet.open { display: block; }
+#textSheet { max-height: 55%; }
+.chips button.on { background: #2d7ff9; }
 .sheet h2 { font-size: 15px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .row { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
 .row > span:first-child { width: 86px; flex: none; }
@@ -96,12 +98,26 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
 
   <div class="sheet" id="textSheet">
     <h2>글자 <button class="close">닫기</button></h2>
+    <div class="chips" id="panels"></div>
+    <div class="row"><span>줄 수</span><select id="tLines">
+      <option value="1">1줄</option><option value="2">2줄</option><option value="3">3줄</option>
+      <option value="4">4줄</option><option value="5">5줄</option>
+    </select></div>
+    <div class="row"><span>배경 색</span><input type="color" id="bgColor"></div>
+    <div class="row"><span>투명하게</span><input type="checkbox" id="bgClear"></div>
+    <div class="row"><span>진하기</span><input type="range" id="bgAlpha" min="10" max="95"></div>
+    <div class="row"><span>영역 너비</span><input type="range" id="bgWidth" min="40" max="96"></div>
+    <div class="row"><span>둥근 모서리</span><input type="range" id="bgRadius" min="0" max="100"></div>
     <div class="row"><span>크기</span><input type="range" id="tSize" min="3" max="14" step="0.5"></div>
     <div class="row"><span>글자 색</span><input type="color" id="tColor"></div>
-    <div class="row"><span>모양</span><select id="tStyle">
+    <div class="row"><span>글자 효과</span><select id="tStyle">
+      <option value="none">없음</option>
       <option value="shadow">그림자</option>
       <option value="outline">테두리</option>
-      <option value="box">검은 배경 상자</option>
+    </select></div>
+    <div class="row"><span>정렬</span><select id="tAlign">
+      <option value="left">왼쪽</option>
+      <option value="center">가운데</option>
     </select></div>
     <div class="row"><span>글꼴</span><select id="tFont">
       <option value="sans-serif">고딕</option>
@@ -115,7 +131,7 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
       <option value="10">10초 뒤</option>
     </select></div>
     <div class="row"><span>커서 표시</span><input type="checkbox" id="tCursor"></div>
-    <p style="font-size:12px;color:#999">글자 위치는 화면을 손가락으로 끌어서 옮기세요.</p>
+    <p style="font-size:12px;color:#999">타이핑 영역은 화면을 손가락으로 끌어서 옮기세요.</p>
   </div>
 </div>
 
@@ -157,11 +173,12 @@ const PRESETS = {
   '흑백': { sat: -100, contrast: 15 },
 };
 const DEFAULTS = { res: '1080', ratio: '9:16', mirror: false, facing: 'environment', color: { ...ZERO },
-  tSize: 6, tColor: '#ffffff', tStyle: 'shadow', tFont: 'sans-serif', tHide: '0', tCursor: true, x: 0.5, y: 0.25 };
+  tSize: 5, tColor: '#222222', tStyle: 'none', tAlign: 'left', tLines: '2',
+  panel: 'glass', bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, x: 0.5, y: 0.25 };
 let S = { ...DEFAULTS };
-try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('tadakcam') || '{}') }; } catch (e) {}
+try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('tadakcam2') || '{}') }; } catch (e) {}
 S.color = { ...ZERO, ...S.color };
-const save = () => { try { localStorage.setItem('tadakcam', JSON.stringify(S)); } catch (e) {} };
+const save = () => { try { localStorage.setItem('tadakcam2', JSON.stringify(S)); } catch (e) {} };
 
 /* ---------- 언어 (한국어 / English) ---------- */
 const EN = {
@@ -173,10 +190,14 @@ const EN = {
   '세로 9:16 (숏폼·릴스)': 'Vertical 9:16 (Shorts, Reels)', '가로 16:9 (유튜브)': 'Wide 16:9 (YouTube)',
   '세로 4:5 (인스타)': 'Vertical 4:5 (Instagram)', '정사각 1:1': 'Square 1:1',
   '4K·QHD는 휴대폰 성능에 따라 끊길 수 있어요. 처음에는 FHD를 권합니다.': '4K and QHD may stutter on some phones. Start with FHD.',
-  '크기': 'Size', '글자 색': 'Color', '모양': 'Style', '그림자': 'Shadow', '테두리': 'Outline', '검은 배경 상자': 'Black box',
+  '흐린 유리': 'Frosted', '단색': 'Solid', '편지지': 'Letter', '책': 'Book', '스프링 노트': 'Notebook', '메모지': 'Sticky note',
+  '말풍선': 'Bubble', '컴퓨터 창': 'Window', '글자만': 'Text only', '줄 수': 'Lines', '1줄': '1 line', '2줄': '2 lines', '3줄': '3 lines',
+  '4줄': '4 lines', '5줄': '5 lines', '배경 색': 'Fill color', '투명하게': 'See-through', '진하기': 'Opacity', '영역 너비': 'Width',
+  '둥근 모서리': 'Corners', '글자 효과': 'Effect', '없음': 'None', '정렬': 'Align', '왼쪽': 'Left', '가운데': 'Center',
+  '타이핑 영역은 화면을 손가락으로 끌어서 옮기세요.': 'Drag on the picture to move the typing area.',
+  '크기': 'Size', '글자 색': 'Color', '모양': 'Style', '그림자': 'Shadow', '테두리': 'Outline',
   '글꼴': 'Font', '고딕': 'Sans', '명조': 'Serif', '타자기': 'Typewriter', '자동 지움': 'Auto clear', '안 함': 'Off',
   '3초 뒤': 'After 3 s', '5초 뒤': 'After 5 s', '10초 뒤': 'After 10 s', '커서 표시': 'Cursor',
-  '글자 위치는 화면을 손가락으로 끌어서 옮기세요.': 'Drag on the picture to move the text.',
   '타건 영상을 찍으면서 친 글자를': 'Film your keyboard typing,', '화면에 함께 녹화합니다.': 'and the words are recorded in the video.',
   '카메라 켜기': 'Start camera', '사진첩에 저장 / 공유': 'Save / Share', '파일로 내려받기': 'Download file', '다시 찍기': 'Record again',
   '밝기': 'Brightness', '대비': 'Contrast', '채도': 'Saturation', '색온도': 'Warmth', '색조': 'Tint',
@@ -288,35 +309,135 @@ function wrap(text, maxWidth) {
   }
   return lines;
 }
+/* 타이핑 영역 모양: 고르면 어울리는 색·투명도·글자색이 함께 적용된다 */
+const PANELS = {
+  glass:  ['흐린 유리', { bgColor: '#ffffff', bgClear: true,  bgAlpha: 55, tColor: '#222222', tStyle: 'none' }],
+  solid:  ['단색',      { bgColor: '#1f2430', bgClear: false, bgAlpha: 80, tColor: '#ffffff', tStyle: 'none' }],
+  letter: ['편지지',    { bgColor: '#fff8e7', bgClear: false, bgAlpha: 85, tColor: '#3a2e22', tStyle: 'none' }],
+  book:   ['책',        { bgColor: '#fbf6ea', bgClear: false, bgAlpha: 85, tColor: '#2b2b2b', tStyle: 'none' }],
+  spring: ['스프링 노트', { bgColor: '#ffffff', bgClear: false, bgAlpha: 85, tColor: '#1d3557', tStyle: 'none' }],
+  memo:   ['메모지',    { bgColor: '#ffe97a', bgClear: false, bgAlpha: 85, tColor: '#3d3300', tStyle: 'none' }],
+  bubble: ['말풍선',    { bgColor: '#ffffff', bgClear: false, bgAlpha: 85, tColor: '#111111', tStyle: 'none' }],
+  window: ['컴퓨터 창', { bgColor: '#1e1e1e', bgClear: true,  bgAlpha: 80, tColor: '#7dff9b', tStyle: 'none' }],
+  none:   ['글자만',    { tColor: '#ffffff', tStyle: 'shadow' }],
+};
+function box(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath(); ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+// 사파리는 ctx.filter 흐림이 안 되므로, 작게 줄였다가 다시 키워서 흐리게 만든다
+const blurA = document.createElement('canvas'), blurB = document.createElement('canvas');
+function blurBehind(x, y, w, h) {
+  const step = (c, src, sx, sy, sw, sh, dw, dh) => {
+    if (c.width !== dw || c.height !== dh) { c.width = dw; c.height = dh; }
+    c.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, dw, dh);
+  };
+  const unit = Math.min(view.width, view.height) / 1080;
+  const aw = Math.max(2, Math.round(w / (9 * unit))), ah = Math.max(2, Math.round(h / (9 * unit)));
+  const bw = Math.max(2, Math.round(aw / 3)), bh = Math.max(2, Math.round(ah / 3));
+  step(blurA, glCanvas, x, y, w, h, aw, ah);
+  step(blurB, blurA, 0, 0, aw, ah, bw, bh);
+  step(blurA, blurB, 0, 0, bw, bh, aw, ah);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(blurA, 0, 0, aw, ah, x, y, w, h);
+}
+function drawPanel(x, y, w, h, u, head, pad, lh, lines) {
+  const kind = S.panel, alpha = S.bgClear ? S.bgAlpha / 100 : 1;
+  const round = (S.bgRadius / 100) * u * 1.6, line = Math.max(1.5, u * .05);
+  const fill = (r = round) => {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = S.bgColor;
+    if (kind !== 'glass' && !S.bgClear) { ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = u * .5; ctx.shadowOffsetY = u * .15; }
+    box(x, y, w, h, r); ctx.fill(); ctx.restore();
+  };
+  const stroke = (color, r = round) => { box(x, y, w, h, r); ctx.strokeStyle = color; ctx.lineWidth = line; ctx.stroke(); };
+  const rules = color => {
+    ctx.strokeStyle = color; ctx.lineWidth = line * .7;
+    for (let i = 1; i <= lines; i++) {
+      const ly = y + head + pad + lh * i - lh * .08;
+      ctx.beginPath(); ctx.moveTo(x + u * .5, ly); ctx.lineTo(x + w - u * .5, ly); ctx.stroke();
+    }
+  };
+  ctx.save();
+  if (kind === 'glass') {
+    ctx.save(); box(x, y, w, h, round); ctx.clip(); if (S.bgClear) blurBehind(x, y, w, h); ctx.restore();
+    fill(); stroke('rgba(255,255,255,.85)');
+  } else if (kind === 'solid') {
+    fill(); stroke('rgba(255,255,255,.35)');
+  } else if (kind === 'letter') {
+    fill(); rules('rgba(120,150,200,.55)');
+    ctx.strokeStyle = 'rgba(220,80,80,.6)'; ctx.beginPath();
+    ctx.moveTo(x + u * 1.25, y + u * .3); ctx.lineTo(x + u * 1.25, y + h - u * .3); ctx.stroke();
+    box(x + u * .18, y + u * .18, w - u * .36, h - u * .36, round * .7);
+    ctx.strokeStyle = 'rgba(160,120,70,.6)'; ctx.stroke();
+  } else if (kind === 'book') {
+    ctx.globalAlpha = alpha; ctx.fillStyle = '#7a4a2b';
+    box(x - u * .3, y - u * .25, w + u * .6, h + u * .6, round * .6 + u * .2); ctx.fill(); ctx.globalAlpha = 1;
+    fill(round * .5);
+    const g = ctx.createLinearGradient(x, 0, x + u * 1.2, 0);
+    g.addColorStop(0, 'rgba(90,60,30,.45)'); g.addColorStop(1, 'rgba(90,60,30,0)');
+    ctx.fillStyle = g; ctx.fillRect(x, y, u * 1.2, h);
+    ctx.strokeStyle = 'rgba(120,90,60,.45)'; ctx.lineWidth = line * .6;
+    for (let i = 1; i <= 3; i++) {
+      ctx.beginPath(); ctx.moveTo(x + w - u * .14 * i, y + u * .25); ctx.lineTo(x + w - u * .14 * i, y + h - u * .25); ctx.stroke();
+    }
+  } else if (kind === 'spring') {
+    fill(); rules('rgba(90,130,210,.4)');
+    ctx.lineWidth = u * .13; ctx.strokeStyle = '#8b9099'; ctx.fillStyle = 'rgba(0,0,0,.45)';
+    for (let rx = x + u; rx < x + w - u * .6; rx += u * 1.1) {
+      ctx.beginPath(); ctx.arc(rx, y + u * .4, u * .13, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(rx, y + u * .4); ctx.quadraticCurveTo(rx - u * .45, y - u * .1, rx - u * .05, y - u * .4); ctx.stroke();
+    }
+  } else if (kind === 'memo') {
+    fill(Math.min(round, u * .2));
+    ctx.fillStyle = 'rgba(255,255,255,.6)';
+    ctx.translate(x + w / 2, y); ctx.rotate(-.03); ctx.fillRect(-u * 2, -u * .4, u * 4, u * .85);
+  } else if (kind === 'bubble') {
+    fill();
+    ctx.globalAlpha = alpha; ctx.fillStyle = S.bgColor; ctx.beginPath();
+    ctx.moveTo(x + u * 1.4, y + h); ctx.lineTo(x + u * 1.1, y + h + u); ctx.lineTo(x + u * 2.6, y + h); ctx.fill();
+  } else if (kind === 'window') {
+    fill();
+    ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + u * (.75 + i * .65), y + u * .6, u * .2, 0, 7); ctx.fill();
+    });
+    stroke('rgba(255,255,255,.25)');
+  }
+  ctx.restore();
+}
 function drawText(now) {
   if (+S.tHide && input.value && !composing && now - lastTyped > S.tHide * 1000) input.value = '';
-  const typing = document.activeElement === input;
-  const cursor = S.tCursor && typing;
-  if (!input.value && !cursor) return;
-  const W = view.width, H = view.height;
-  const size = Math.round(Math.min(W, H) * S.tSize / 100);
-  ctx.font = `700 ${size}px ${S.tFont}`;
-  ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
-  const lines = wrap(input.value, W * 0.88).slice(-5);
-  const lh = size * 1.35, widths = lines.map(l => ctx.measureText(l).width);
-  const block = lines.length * lh;
-  const top = Math.min(Math.max(S.y * H - block / 2, 0), H - block);
-  const boxW = Math.max(...widths);
-  const cx = Math.min(Math.max(S.x * W, boxW / 2 + size * .3), W - boxW / 2 - size * .3);
-  lines.forEach((line, i) => {
-    const x = cx - widths[i] / 2, y = top + lh * i + lh / 2;
+  const cursor = S.tCursor && document.activeElement === input;
+  const panel = S.panel !== 'none';
+  if (!panel && !input.value && !cursor) return;
+  const W = view.width, H = view.height, rows = +S.tLines;
+  const u = Math.round(Math.min(W, H) * S.tSize / 100);
+  const font = `700 ${u}px ${S.tFont}`;
+  ctx.font = font; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
+  const head = ['spring', 'window'].includes(S.panel) ? u * .8 : 0;
+  const padL = S.panel === 'letter' || S.panel === 'book' ? u * 1.6 : u * .8, padR = u * .8, pad = u * .5;
+  const lh = u * 1.45;
+  const w = W * S.bgWidth / 100, h = head + pad * 2 + lh * rows;
+  const clamp = (v, max) => Math.min(Math.max(v, 0), Math.max(max, 0));
+  const x = Math.round(clamp(S.x * W - w / 2, W - w)), y = Math.round(clamp(S.y * H - h / 2, H - h));
+  const inner = w - padL - padR;
+  const lines = wrap(input.value, inner).slice(-rows);
+  if (panel) drawPanel(x, y, Math.round(w), Math.round(h), u, head, pad, lh, rows);
+  ctx.font = font;
+  lines.forEach((text, i) => {
+    const tw = ctx.measureText(text).width;
+    const tx = x + padL + (S.tAlign === 'center' ? (inner - tw) / 2 : 0), ty = y + head + pad + lh * i + lh / 2;
     ctx.save();
-    if (S.tStyle === 'box' && line) {
-      ctx.fillStyle = 'rgba(0,0,0,.6)';
-      ctx.fillRect(x - size * .25, y - lh / 2, widths[i] + size * .5, lh);
-    } else if (S.tStyle === 'outline') {
-      ctx.strokeStyle = '#000'; ctx.lineWidth = size * .18; ctx.strokeText(line, x, y);
+    if (S.tStyle === 'outline') {
+      ctx.strokeStyle = '#000'; ctx.lineWidth = u * .18; ctx.strokeText(text, tx, ty);
     } else if (S.tStyle === 'shadow') {
-      ctx.shadowColor = 'rgba(0,0,0,.85)'; ctx.shadowBlur = size * .2; ctx.shadowOffsetY = size * .06;
+      ctx.shadowColor = 'rgba(0,0,0,.85)'; ctx.shadowBlur = u * .2; ctx.shadowOffsetY = u * .06;
     }
-    ctx.fillStyle = S.tColor; ctx.fillText(line, x, y);
+    ctx.fillStyle = S.tColor; ctx.fillText(text, tx, ty);
     if (cursor && i === lines.length - 1 && Math.floor(now / 500) % 2 === 0)
-      ctx.fillRect(x + widths[i] + size * .08, y - size * .55, size * .09, size * 1.1);
+      ctx.fillRect(tx + tw + u * .08, ty - u * .55, u * .09, u * 1.1);
     ctx.restore();
   });
 }
@@ -505,7 +626,18 @@ for (const [name, p] of Object.entries(PRESETS)) {
   b.onclick = () => { S.color = { ...ZERO, ...p }; for (const [k] of COLOR) $('c_' + k).value = S.color[k]; save(); };
   $('presets').append(b);
 }
-for (const id of ['res', 'ratio', 'mirror', 'tSize', 'tColor', 'tStyle', 'tFont', 'tHide', 'tCursor']) {
+const markPanel = () => document.querySelectorAll('#panels button').forEach(b => b.classList.toggle('on', b.dataset.id === S.panel));
+for (const [id, [name, preset]] of Object.entries(PANELS)) {
+  const b = document.createElement('button'); b.textContent = name; b.dataset.id = id;
+  b.onclick = () => {
+    Object.assign(S, preset, { panel: id }); save(); markPanel();
+    for (const k of Object.keys(preset)) { const el = $(k); if (el.type === 'checkbox') el.checked = S[k]; else el.value = S[k]; }
+  };
+  $('panels').append(b);
+}
+markPanel();
+for (const id of ['res', 'ratio', 'mirror', 'tSize', 'tColor', 'tStyle', 'tFont', 'tHide', 'tCursor',
+  'tLines', 'tAlign', 'bgColor', 'bgClear', 'bgAlpha', 'bgWidth', 'bgRadius']) {
   const el = $(id), check = el.type === 'checkbox';
   if (check) el.checked = S[id]; else el.value = S[id];
   el.addEventListener(el.tagName === 'SELECT' || check ? 'change' : 'input', async () => {
