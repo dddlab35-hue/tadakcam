@@ -48,6 +48,8 @@ button:disabled, select:disabled { opacity: .35; }
 #result video { max-width: 100%; max-height: 60%; min-height: 0; }
 a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; text-decoration: none; }
 #typeRow button { flex: none; padding: 9px 10px; }
+#typeRow { flex-wrap: wrap; justify-content: flex-end; }
+#typeRow #hint { flex: 1 0 100%; }
 #app.live #top, #app.live #typeRow, #app.live #bar { display: none; }
 #app.live #timer { opacity: .6; }
 #cam { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
@@ -70,6 +72,7 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
   <div id="typeRow">
     <textarea id="input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
     <div id="hint"></div>
+    <button id="hanyeong">A</button>
     <button id="beauty" aria-pressed="false">뽀얗게</button>
     <button id="arrow" aria-pressed="false">화살표</button>
     <button id="clear">지움</button>
@@ -211,7 +214,7 @@ const PRESETS = {
 };
 const DEFAULTS = { res: '1080', ratio: '9:16', mirror: false, facing: 'environment', color: { ...ZERO },
   tSize: 5, tColor: '#222222', tStyle: 'none', tAlign: 'left', tLines: '2',
-  panel: 'glass', smooth: 60, aWhen: 'palm', aTip: true, aStyle: 'puffy', aColor: '#ff7fb0', aSize: 24, aAlpha: 80, bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, x: 0.5, y: 0.25 };
+  panel: 'glass', smooth: 60, aWhen: 'palm', aTip: true, aStyle: 'puffy', aColor: '#ff7fb0', aSize: 24, aAlpha: 80, bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, ko: false, x: 0.5, y: 0.25 };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('tadakcam2') || '{}') }; } catch (e) {}
 S.color = { ...ZERO, ...S.color };
@@ -892,6 +895,77 @@ input.addEventListener('compositionstart', () => composing = true);
 input.addEventListener('compositionend', () => { composing = false; lastTyped = performance.now(); });
 $('clear').onclick = () => { input.value = ''; };
 
+/* ---------- 앱 자체 한글 입력 (두벌식) ---------- */
+// 아이폰에서 연결 키보드의 한/영이 바뀌지 않을 때를 위해, 영문 키를 앱이 직접 한글로 조합한다
+const KEYS = { q:'ㅂ', w:'ㅈ', e:'ㄷ', r:'ㄱ', t:'ㅅ', y:'ㅛ', u:'ㅕ', i:'ㅑ', o:'ㅐ', p:'ㅔ', a:'ㅁ', s:'ㄴ', d:'ㅇ', f:'ㄹ', g:'ㅎ',
+  h:'ㅗ', j:'ㅓ', k:'ㅏ', l:'ㅣ', z:'ㅋ', x:'ㅌ', c:'ㅊ', v:'ㅍ', b:'ㅠ', n:'ㅜ', m:'ㅡ' };
+const SHIFTED = { q:'ㅃ', w:'ㅉ', e:'ㄸ', r:'ㄲ', t:'ㅆ', o:'ㅒ', p:'ㅖ' };
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+const JONG = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
+const VPAIR = { 'ㅗㅏ':'ㅘ', 'ㅗㅐ':'ㅙ', 'ㅗㅣ':'ㅚ', 'ㅜㅓ':'ㅝ', 'ㅜㅔ':'ㅞ', 'ㅜㅣ':'ㅟ', 'ㅡㅣ':'ㅢ' };
+const CPAIR = { 'ㄱㅅ':'ㄳ', 'ㄴㅈ':'ㄵ', 'ㄴㅎ':'ㄶ', 'ㄹㄱ':'ㄺ', 'ㄹㅁ':'ㄻ', 'ㄹㅂ':'ㄼ', 'ㄹㅅ':'ㄽ', 'ㄹㅌ':'ㄾ', 'ㄹㅍ':'ㄿ', 'ㄹㅎ':'ㅀ', 'ㅂㅅ':'ㅄ' };
+function compose(jamos) {
+  let out = '', l = '', v = '', t = ''; // 초성, 중성, 종성(낱자 1~2개)
+  const flush = () => {
+    if (l && v) out += String.fromCharCode(0xAC00 + (CHO.indexOf(l) * 21 + JUNG.indexOf(v)) * 28 + JONG.indexOf(t.length > 1 ? CPAIR[t] : t));
+    else out += l || v;
+    l = v = t = '';
+  };
+  for (const j of jamos) {
+    if (JUNG.includes(j)) {
+      if (t) { const moved = t.slice(-1); t = t.slice(0, -1); flush(); l = moved; v = j; } // 받침이 다음 글자로
+      else if (v && VPAIR[v + j]) v = VPAIR[v + j];
+      else if (v) { flush(); v = j; }
+      else v = j;
+    } else {
+      if (l && v && !t && JONG.includes(j)) t = j;
+      else if (t.length === 1 && CPAIR[t + j]) t += j;
+      else { if (l || v) flush(); l = j; }
+    }
+  }
+  flush();
+  return out;
+}
+let run = [], runBase = '';
+function setKorean(on) {
+  S.ko = on; run = []; save();
+  $('hanyeong').textContent = on ? '한' : 'A';
+  $('hanyeong').classList.toggle('on', on);
+}
+// 처리한 키면 true
+function hangulKey(e) {
+  if (e.code === 'Lang1' || e.code === 'AltRight' || (e.code === 'Space' && (e.shiftKey || e.ctrlKey))) {
+    e.preventDefault(); if (!e.repeat) setKorean(!S.ko); return true;
+  }
+  if (!S.ko) return false;
+  // 휴대폰이 이미 한글을 조합하고 있으면 그대로 둔다
+  if (e.isComposing || e.keyCode === 229 || /[ㄱ-ㅣ가-힣]/.test(e.key)) { run = []; return false; }
+  if (input.value !== runBase + compose(run)) run = []; // 지움·붙여넣기 등으로 글이 바뀐 경우
+  if (e.ctrlKey || e.metaKey) { run = []; return false; }
+  if (e.key === 'Backspace') {
+    if (!run.length || input.selectionStart !== input.selectionEnd) { run = []; return false; }
+    e.preventDefault(); run.pop(); // 낱자 하나씩 지움
+    put(runBase + compose(run)); return true;
+  }
+  // 일부 기기는 키 위치(e.code)를 안 알려 주므로 글자(e.key)로도 받는다
+  const letter = /^Key([A-Z])$/.exec(e.code)?.[1] ?? (/^[a-z]$/i.test(e.key) ? e.key : null);
+  if (!letter) { if (e.key !== 'Shift' && e.key !== 'CapsLock') run = []; return false; }
+  e.preventDefault();
+  const k = letter.toLowerCase(), shift = e.shiftKey || (!e.code && letter !== k), jamo = (shift && SHIFTED[k]) || KEYS[k];
+  if (input.selectionStart === 0 && input.selectionEnd === input.value.length && input.value) { input.value = ''; run = []; }
+  if (!run.length) runBase = input.value;
+  run.push(jamo);
+  put(runBase + compose(run));
+  return true;
+}
+function put(text) {
+  input.value = text;
+  input.setSelectionRange(text.length, text.length);
+  input.dispatchEvent(new Event('input'));
+}
+$('hanyeong').onclick = () => { setKorean(!S.ko); focusInput(); };
+$('hanyeong').addEventListener('pointerdown', e => e.preventDefault());
+
 /* ---------- 연결한 키보드 ---------- */
 let hasKeyboard = false;
 function showHint() {
@@ -911,6 +985,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!e.repeat) $('rec').click(); return; }
   if (e.key === 'Escape') { e.preventDefault(); input.value = ''; closeSheets(); focusInput(); return; }
   if (document.activeElement !== input) { closeSheets(); focusInput(); }
+  if (hangulKey(e)) return;
   if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); input.select(); return; }
   // 글자는 항상 맨 끝에 이어 쓴다
   if (/^(Arrow|Home|End|Page)/.test(e.key) || e.key === 'Tab') e.preventDefault();
@@ -978,6 +1053,7 @@ for (const [id, [name, preset]] of Object.entries(PANELS)) {
 }
 markPanel();
 loadFont();
+setKorean(S.ko);
 // 친 글자를 비우고 글자 설정(모양·색·글꼴·위치)을 처음 상태로
 $('resetText').onclick = () => {
   input.value = '';
