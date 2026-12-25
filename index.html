@@ -58,6 +58,8 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
 #cam { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
 #pickBox { position: fixed; z-index: 15; border: 2px dashed #fff; box-shadow: 0 0 0 1px #000; pointer-events: none; }
 #pickBox[hidden] { display: none; }
+#goalBox { position: absolute; box-sizing: border-box; padding: 8px 12px; border-radius: 10px; background: rgba(0,0,0,.55); color: #fff; font-weight: 700; text-align: center; line-height: 1.45; word-break: keep-all; pointer-events: none; }
+#goalBox[hidden] { display: none; }
 #pickPath { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 15; pointer-events: none; filter: drop-shadow(0 0 1px #000); }
 </style>
 </head>
@@ -73,6 +75,7 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
   </div>
   <div id="stage">
     <canvas id="view"></canvas>
+    <div id="goalBox" hidden></div>
     <div id="timer">● 00:00</div>
   </div>
   <div id="typeRow">
@@ -1165,7 +1168,21 @@ function undoFix(e) {
 const GOALS = {
   ko: '메리 크리스마스! 타닥타닥 키보드 소리처럼, 당신의 하루에도 기분 좋은 설렘이 가득하길 바라요.',
   en: 'Merry Christmas! May your day be filled with joy, one happy click at a time.',
+  k1: '타닥타닥, 오늘도 좋은 소리가 나는 하루예요.',
+  k2: '눈 내리는 밤, 따뜻한 코코아 한 잔과 키보드 소리.',
+  k3: '올해도 수고했어요. 내년에는 더 반짝일 거예요.',
+  k4: '작은 키 하나하나가 모여 멋진 문장이 됩니다.',
+  k5: '좋아하는 소리를 들으면 마음이 편안해져요.',
+  e1: 'Snow is falling, and my keys are singing tonight.',
+  e2: 'Warm cocoa, soft lights, and the sound of typing.',
+  e3: 'You did great this year. Keep shining.',
+  e4: 'Every little click tells a story.',
+  e5: 'Stay cozy and type something lovely.',
 };
+for (const [key, text] of Object.entries(GOALS)) {
+  if (key === 'ko' || key === 'en') continue;
+  $('goalPick').add(new Option(text, key), $('goalPick').querySelector('[value="my"]'));
+}
 const goal = () => !S.game ? '' : S.goalPick === 'my' ? S.goalText : GOALS[S.goalPick] || '';
 let round = { start: 0, last: 0, fixes: 0 }, enters = [], result = null;
 const newRound = () => { round = { start: 0, last: 0, fixes: 0 }; enters = []; result = null; };
@@ -1219,17 +1236,20 @@ function gameKey(e) {
   if (e.key === 'Backspace') round.fixes++; else round.last = now;
   return false;
 }
+// 따라 칠 문장: 화면에만 보이고 녹화에는 안 찍힌다
+function showGoal() {
+  const el = $('goalBox'), target = result ? '' : goal();
+  if (el.hidden !== !target) el.hidden = !target;
+  if (!target) return;
+  if (el.textContent !== target) el.textContent = target;
+  Object.assign(el.style, { left: view.offsetLeft + view.offsetWidth * .05 + 'px', width: view.offsetWidth * .9 + 'px',
+    top: view.offsetTop + view.offsetHeight * .76 + 'px', fontSize: Math.max(12, Math.min(view.offsetWidth, view.offsetHeight) * .036) + 'px' });
+}
 function drawGame(now) {
+  showGoal();
   if (!S.game) return;
   const W = view.width, H = view.height, u = Math.min(W, H) / 1000;
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const target = goal();
-  if (target && !result) { // 따라 칠 문장은 화면 아래쪽에
-    ctx.font = `700 ${34 * u}px sans-serif`;
-    const lines = wrap(target, W * .84), h = lines.length * 48 * u + 40 * u, y = H * .76;
-    ctx.fillStyle = 'rgba(0,0,0,.55)'; box(W * .05, y, W * .9, h, 24 * u); ctx.fill();
-    ctx.fillStyle = '#fff'; lines.forEach((line, i) => ctx.fillText(line, W / 2, y + 44 * u + i * 48 * u));
-  }
   if (result) {
     const grow = Math.min(1, (now - result.at) / 350), w = 760 * u, h = 640 * u;
     ctx.translate(W / 2, H / 2); ctx.scale(.7 + .3 * grow, .7 + .3 * grow); ctx.globalAlpha = grow;
