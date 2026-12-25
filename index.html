@@ -33,7 +33,7 @@ button:disabled, select:disabled { opacity: .35; }
 .sheet { display: none; position: absolute; left: 0; right: 0; bottom: 0; max-height: 75%; overflow-y: auto; background: rgba(18,18,18,.92); border-radius: 16px 16px 0 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); z-index: 10; }
 .sheet.open { display: block; }
 #textSheet { max-height: 55%; }
-.chips button.on { background: #2d7ff9; }
+.chips button.on, #beauty.on { background: #2d7ff9; }
 .sheet h2 { font-size: 15px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .row { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
 .row > span:first-child { width: 86px; flex: none; }
@@ -66,6 +66,7 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
   <div id="typeRow">
     <textarea id="input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
     <div id="hint"></div>
+    <button id="beauty" aria-pressed="false">뽀얗게</button>
     <button id="clear">지움</button>
   </div>
   <div id="bar">
@@ -96,6 +97,7 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
     <h2>색보정 <button class="close">닫기</button></h2>
     <div class="chips" id="presets"></div>
     <div id="sliders"></div>
+    <label class="row"><span>뽀얗기 정도</span><input type="range" id="smooth" min="10" max="100"></label>
   </div>
 
   <div class="sheet" id="textSheet">
@@ -192,7 +194,7 @@ const PRESETS = {
 };
 const DEFAULTS = { res: '1080', ratio: '9:16', mirror: false, facing: 'environment', color: { ...ZERO },
   tSize: 5, tColor: '#222222', tStyle: 'none', tAlign: 'left', tLines: '2',
-  panel: 'glass', bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, x: 0.5, y: 0.25 };
+  panel: 'glass', smooth: 60, bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, x: 0.5, y: 0.25 };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('tadakcam2') || '{}') }; } catch (e) {}
 S.color = { ...ZERO, ...S.color };
@@ -216,6 +218,7 @@ const EN = {
   '본고딕': 'Noto Sans', '나눔고딕': 'Nanum Gothic', '고운돋움': 'Gowun Dodum', '본명조': 'Noto Serif', '나눔명조': 'Nanum Myeongjo', '고운바탕': 'Gowun Batang', '주아 (동글)': 'Jua (round)', '도현 (간판)': 'Do Hyeon (signboard)', '검은고딕 (굵은 제목)': 'Black Han Sans (heavy)', '나눔손글씨 펜': 'Nanum Pen', '개구 (손글씨)': 'Gaegu (hand)', '하이멜로디': 'Hi Melody', '감자꽃': 'Gamja Flower', '싱글데이': 'Single Day', '코딩 글꼴': 'Coding', 
   '기본 고딕': 'System sans', '기본 명조': 'System serif',
   '글꼴은 모두 상업적으로 무료(SIL OFL)라 영상에 출처를 표시하지 않아도 돼요.': 'All fonts are free for commercial use (SIL OFL); no on-video credit needed.',
+  '뽀얗게': 'Smooth', '뽀얗기 정도': 'Smoothing',
   '크기': 'Size', '글자 색': 'Color', '모양': 'Style', '그림자': 'Shadow', '테두리': 'Outline',
   '글꼴': 'Font', '고딕': 'Sans', '명조': 'Serif', '타자기': 'Typewriter', '자동 지움': 'Auto clear', '안 함': 'Off',
   '3초 뒤': 'After 3 s', '5초 뒤': 'After 5 s', '10초 뒤': 'After 10 s', '커서 표시': 'Cursor',
@@ -266,9 +269,33 @@ function initGL() {
     void main(){ sp = p; vec2 q = p * scale; q.x *= mirror;
       uv = vec2(q.x * .5 + .5, .5 - q.y * .5); gl_Position = vec4(p, 0., 1.); }`;
   const fs = `precision mediump float; varying vec2 uv; varying vec2 sp; uniform sampler2D tex;
-    uniform float bright, contrast, sat, temp, tint, shadow, highlight, vignette;
+    uniform float bright, contrast, sat, temp, tint, shadow, highlight, vignette, beauty;
+    uniform vec2 px;
+    // 살색 정도 (YCbCr 색 범위)
+    float skin(vec3 c){
+      float cb = dot(c, vec3(-.1687, -.3313, .5)) + .5, cr = dot(c, vec3(.5, -.4187, -.0813)) + .5;
+      return smoothstep(.28, .32, cb) * (1. - smoothstep(.48, .52, cb))
+           * smoothstep(.515, .545, cr) * (1. - smoothstep(.66, .70, cr))
+           * smoothstep(.15, .3, dot(c, vec3(.299, .587, .114)));
+    }
+    // 비슷한 색끼리만 섞어서 윤곽은 남기고 결만 부드럽게, 그 뒤 밝게
+    vec3 soften(vec3 c){
+      float m = skin(c) * beauty;
+      if (m <= 0.) return c;
+      vec3 sum = c; float total = 1.;
+      for (int i = 0; i < 16; i++) {
+        float a = float(i) * 2.39996, r = sqrt((float(i) + .5) / 16.);
+        vec3 n = texture2D(tex, uv + vec2(cos(a), sin(a)) * r * px).rgb;
+        vec3 d = n - c;
+        float w = exp(-dot(d, d) * 40.);
+        sum += n * w; total += w;
+      }
+      vec3 o = mix(c, sum / total, m);
+      o += (1. - o) * .22 * m;
+      return mix(o, vec3(dot(o, vec3(.299, .587, .114))), .12 * m);
+    }
     void main(){
-      vec3 c = texture2D(tex, uv).rgb;
+      vec3 c = soften(texture2D(tex, uv).rgb);
       c *= 1. + bright * .5;
       c.r *= 1. + temp * .2; c.b *= 1. - temp * .2; c.g *= 1. - tint * .15;
       float l = dot(c, vec3(.2126, .7152, .0722));
@@ -296,7 +323,7 @@ function initGL() {
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
     [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  for (const n of ['scale', 'mirror', ...COLOR.map(c => c[0])]) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['scale', 'mirror', 'beauty', 'px', ...COLOR.map(c => c[0])]) U[n] = gl.getUniformLocation(prog, n);
 }
 
 function outputSize() {
@@ -472,6 +499,8 @@ function drawText(now) {
   });
 }
 
+let beautyOn = false; // 필요할 때만 켜도록 저장하지 않는다
+
 /* ---------- 화면 그리기 ---------- */
 let lastDraw = 0;
 function frame(now) {
@@ -486,6 +515,9 @@ function frame(now) {
   gl.uniform2f(U.scale, va > ca ? ca / va : 1, va > ca ? 1 : va / ca);
   gl.uniform1f(U.mirror, S.mirror ? -1 : 1);
   for (const [k] of COLOR) gl.uniform1f(U[k], S.color[k] / 100);
+  const radius = Math.min(vw, vh) * .009; // 화면 크기에 맞춘 부드럽게 하는 범위
+  gl.uniform1f(U.beauty, beautyOn ? S.smooth / 100 : 0);
+  gl.uniform2f(U.px, radius / vw, radius / vh);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   ctx.drawImage(glCanvas, 0, 0);
@@ -626,7 +658,14 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('pointerup', () => setTimeout(focusInput));
 // 타이핑 중에 버튼을 눌러도 키보드가 내려가지 않게
-for (const id of ['rec', 'clear']) $(id).addEventListener('pointerdown', e => e.preventDefault());
+$('beauty').onclick = () => {
+  beautyOn = !beautyOn;
+  $('beauty').classList.toggle('on', beautyOn);
+  $('beauty').setAttribute('aria-pressed', beautyOn);
+};
+$('smooth').value = S.smooth;
+$('smooth').oninput = () => { S.smooth = +$('smooth').value; save(); };
+for (const id of ['rec', 'clear', 'beauty']) $(id).addEventListener('pointerdown', e => e.preventDefault());
 
 let drag = null;
 view.addEventListener('pointerdown', e => { e.preventDefault(); drag = { px: e.clientX, py: e.clientY, x: S.x, y: S.y }; view.setPointerCapture(e.pointerId); });
