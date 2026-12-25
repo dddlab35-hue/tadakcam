@@ -201,6 +201,13 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
       <option value="10">10초 뒤</option>
     </select></div>
     <div class="row"><span>오타 교정</span><input type="checkbox" id="tFix"></div>
+    <div class="row"><span>타자 점수 (Enter 3번)</span><input type="checkbox" id="game"></div>
+    <div class="row"><span>따라 칠 문장</span><select id="goalPick">
+      <option value="">없음 (자유롭게)</option>
+      <option value="ko">크리스마스 (한글)</option>
+      <option value="en">크리스마스 (영어)</option>
+      <option value="my">직접 입력</option>
+    </select></div>
     <div class="row"><span>커서 표시</span><input type="checkbox" id="tCursor"></div>
     <p style="font-size:12px;color:#999">타이핑 영역은 화면을 손가락으로 끌어서 옮기세요.</p>
     <button id="resetText" style="width:100%;margin-top:8px">글자 초기화</button>
@@ -250,7 +257,7 @@ const PRESETS = {
 };
 const DEFAULTS = { res: '1080', ratio: '9:16', mirror: false, facing: 'environment', color: { ...ZERO },
   tSize: 5, tColor: '#222222', tStyle: 'none', tAlign: 'left', tLines: '2',
-  panel: 'glass', smooth: 60, aWhen: 'palm', aTip: true, aStyle: 'puffy', aColor: '#ff7fb0', aSize: 24, aAlpha: 80, bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, tFix: true, ko: false, tAuto: 'off', tPalette: [], tEvery: 'letter', tSec: 0.5, mine: [], x: 0.5, y: 0.25 };
+  panel: 'glass', smooth: 60, aWhen: 'palm', aTip: true, aStyle: 'puffy', aColor: '#ff7fb0', aSize: 24, aAlpha: 80, bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, tFix: true, ko: false, tAuto: 'off', tPalette: [], tEvery: 'letter', tSec: 0.5, mine: [], game: false, goalPick: '', goalText: '', x: 0.5, y: 0.25 };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('tadakcam2') || '{}') }; } catch (e) {}
 S.color = { ...ZERO, ...S.color };
@@ -281,7 +288,7 @@ const EN = {
   '뽀얗게': 'Smooth', '뽀얗기 정도': 'Smoothing',
   '크기': 'Size', '글자 색': 'Color', '색 자동 변화': 'Color cycle', '★ 세팅': '★ Sets', '내 세팅': 'My settings', '지금 설정 저장': 'Save current settings', '글자·색·화살표·화질·색보정 설정을 통째로 저장합니다. 친 글자는 저장하지 않습니다.': 'Saves text, colors, arrow, quality and color correction. Typed words are not saved.', '세팅 이름 (같은 이름이면 덮어씁니다)': 'Name (same name overwrites)', '세팅': 'Set', '세팅을 지울까요?': '— delete this set?', '화면에서 고른 색': 'From screen area', '화면에서 색 뽑기': 'Pick from screen', '네모': 'Box', '자유 모양': 'Freehand', '색을 뽑을 곳을 손가락으로 둘러 그려 주세요': 'Circle the area to pick colors', '바뀌는 주기': 'Change every', '글자마다 흐르듯': 'Letter by letter', '시간마다 전체': 'Timed, all text', '단어마다': 'Each word', '문장마다': 'Each sentence', '줄마다 (Enter)': 'Each line (Enter)', '바뀌는 시간': 'Interval', '초': ' s', '색을 뽑았어요': 'Colors picked', '색을 뽑을 곳을 손가락으로 끌어 주세요': 'Drag over the area to pick colors', '끄기': 'Off', '크리스마스': 'Christmas', '내 사진의 색': 'From my photo', '색 뽑을 사진': 'Photo for colors', '사진 고르기': 'Choose photo', '사진을 읽지 못했어요. 다른 사진을 골라 주세요.': 'Could not read that photo. Try another.', '모양': 'Style', '그림자': 'Shadow', '테두리': 'Outline',
   '글꼴': 'Font', '고딕': 'Sans', '명조': 'Serif', '타자기': 'Typewriter', '자동 지움': 'Auto clear', '안 함': 'Off',
-  '3초 뒤': 'After 3 s', '5초 뒤': 'After 5 s', '10초 뒤': 'After 10 s', '커서 표시': 'Cursor', '오타 교정': 'Autocorrect',
+  '3초 뒤': 'After 3 s', '5초 뒤': 'After 5 s', '10초 뒤': 'After 10 s', '커서 표시': 'Cursor', '타자 점수 (Enter 3번)': 'Typing score (Enter ×3)', '따라 칠 문장': 'Sentence to type', '없음 (자유롭게)': 'None (free)', '크리스마스 (한글)': 'Christmas (Korean)', '크리스마스 (영어)': 'Christmas (English)', '직접 입력': 'My own', '따라 칠 문장을 넣어 주세요': 'Enter a sentence to type', '타닥 장인': 'Master', '타닥 고수': 'Pro', '타닥 중수': 'Good', '타닥 새싹': 'Rookie', '점': ' pts', '오타': 'Typos', '고친 횟수': 'Fixes', '오타·빠짐': 'Wrong/missing', '분당': 'Per min', '타': ' keys', '다시 치면 새 게임': 'Type to play again', '오타 교정': 'Autocorrect',
   '타건 영상을 찍으면서 친 글자를': 'Film your keyboard typing,', '화면에 함께 녹화합니다.': 'and the words are recorded in the video.',
   '카메라 켜기': 'Start camera', '앱으로 설치: Safari에서 열고 공유 버튼 → 홈 화면에 추가': 'Install: open in Safari, tap Share → Add to Home Screen', '사진첩에 저장 / 공유': 'Save / Share', '파일로 내려받기': 'Download file', '다시 찍기': 'Record again',
   '밝기': 'Brightness', '대비': 'Contrast', '채도': 'Saturation', '색온도': 'Warmth', '색조': 'Tint',
@@ -719,6 +726,7 @@ function frame(now) {
   if (arrowOn) try { detect(performance.now()); } catch (e) { console.error(e); $('hint').textContent = t('손 인식 오류: ') + e.message; }
   drawText(performance.now());
   drawArrow(performance.now());
+  drawGame(performance.now());
   $('info').textContent = `${t('저장')} ${W}×${H} · ${t('카메라')} ${vw}×${vh}`;
 }
 
@@ -1153,6 +1161,91 @@ function undoFix(e) {
   return true;
 }
 
+/* ---------- 타자 점수 게임 ---------- */
+const GOALS = {
+  ko: '메리 크리스마스! 타닥타닥 키보드 소리처럼, 당신의 하루에도 기분 좋은 설렘이 가득하길 바라요.',
+  en: 'Merry Christmas! May your day be filled with joy, one happy click at a time.',
+};
+const goal = () => !S.game ? '' : S.goalPick === 'my' ? S.goalText : GOALS[S.goalPick] || '';
+let round = { start: 0, last: 0, fixes: 0 }, enters = [], result = null;
+const newRound = () => { round = { start: 0, last: 0, fixes: 0 }; enters = []; result = null; };
+// 타수: 한글은 누른 자판 수대로
+function strokes(text) {
+  let n = 0;
+  for (const ch of text) {
+    const c = ch.charCodeAt(0) - 0xAC00;
+    if (c < 0 || c > 11171) { n++; continue; }
+    const v = (c / 28 | 0) % 21, t = c % 28;
+    n += 2 + ([9, 10, 11, 14, 15, 16, 19].includes(v) ? 1 : 0) + (t ? ([3, 5, 6, 9, 10, 11, 12, 13, 14, 15, 18].includes(t) ? 2 : 1) : 0);
+  }
+  return n;
+}
+function distance(a, b) { // 고쳐야 할 글자 수
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+function finishRound() {
+  const text = input.value.replace(/\s+$/, ''), target = goal();
+  input.value = text; input.setSelectionRange(text.length, text.length); run = [];
+  if (!text) return;
+  const sec = Math.max(1, (round.last - round.start) / 1000);
+  const wrong = target ? distance(Array.from(text.replace(/\n/g, ' ')), Array.from(target)) : (text.match(/[ㄱ-ㅣ]/g) || []).length;
+  const base = target ? 100 * Math.max(0, 1 - wrong / target.length) : 100 - wrong * 5;
+  const score = Math.max(0, Math.round(base - round.fixes));
+  result = { score, wrong, fixes: round.fixes, speed: Math.round(strokes(text) / sec * 60), sec: Math.round(sec), at: performance.now() };
+}
+// Enter 세 번으로 끝낸 키면 true
+function gameKey(e) {
+  if (!S.game || e.repeat) return false;
+  if (result) { // 점수가 뜬 뒤 다시 치면 새 판
+    if (e.key === 'Enter' || e.key === 'Shift') return e.key === 'Enter' && (e.preventDefault(), true);
+    input.value = ''; run = []; newRound();
+  }
+  const now = performance.now();
+  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+    enters = [...enters.filter(t => now - t < 1200), now];
+    if (enters.length < 3) return false;
+    e.preventDefault(); enters = []; finishRound(); return true;
+  }
+  enters = [];
+  if (e.ctrlKey || e.metaKey || ['Shift', 'CapsLock', 'Escape'].includes(e.key)) return false;
+  if (!input.value) newRound();
+  if (!round.start) round.start = now;
+  if (e.key === 'Backspace') round.fixes++; else round.last = now;
+  return false;
+}
+function drawGame(now) {
+  if (!S.game) return;
+  const W = view.width, H = view.height, u = Math.min(W, H) / 1000;
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const target = goal();
+  if (target && !result) { // 따라 칠 문장은 화면 아래쪽에
+    ctx.font = `700 ${34 * u}px sans-serif`;
+    const lines = wrap(target, W * .84), h = lines.length * 48 * u + 40 * u, y = H * .76;
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; box(W * .05, y, W * .9, h, 24 * u); ctx.fill();
+    ctx.fillStyle = '#fff'; lines.forEach((line, i) => ctx.fillText(line, W / 2, y + 44 * u + i * 48 * u));
+  }
+  if (result) {
+    const grow = Math.min(1, (now - result.at) / 350), w = 760 * u, h = 640 * u;
+    ctx.translate(W / 2, H / 2); ctx.scale(.7 + .3 * grow, .7 + .3 * grow); ctx.globalAlpha = grow;
+    ctx.fillStyle = 'rgba(20,22,32,.9)'; box(-w / 2, -h / 2, w, h, 48 * u); ctx.fill();
+    ctx.strokeStyle = '#ff7fb0'; ctx.lineWidth = 8 * u; ctx.stroke();
+    const line = (text, y, size, color = '#fff') => { ctx.font = `800 ${size * u}px sans-serif`; ctx.fillStyle = color; ctx.fillText(text, 0, y * u); };
+    const s = result.score;
+    line(t(s >= 95 ? '타닥 장인' : s >= 80 ? '타닥 고수' : s >= 60 ? '타닥 중수' : '타닥 새싹'), -235, 52, '#ffd166');
+    line(`${s}${t('점')}`, -100, 170, '#ff7fb0');
+    line(`${t(goal() ? '오타·빠짐' : '오타')} ${result.wrong} · ${t('고친 횟수')} ${result.fixes}`, 60, 44);
+    line(`${t('분당')} ${result.speed}${t('타')} · ${result.sec}${t('초')}`, 135, 44);
+    line(t('다시 치면 새 게임'), 250, 30, '#aab');
+  }
+  ctx.restore();
+}
+
 /* ---------- 연결한 키보드 ---------- */
 let hasKeyboard = false;
 function showHint() {
@@ -1172,6 +1265,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!e.repeat) $('rec').click(); return; }
   if (e.key === 'Escape') { e.preventDefault(); input.value = ''; closeSheets(); focusInput(); return; }
   if (document.activeElement !== input) { closeSheets(); focusInput(); }
+  if (gameKey(e)) return;
   if (undoFix(e)) return;
   if (hangulKey(e)) return;
   if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); input.select(); return; }
@@ -1298,6 +1392,16 @@ for (const id of ['res', 'ratio', 'mirror', 'tSize', 'tColor', 'tStyle', 'tFont'
   });
 }
 
+$('game').checked = S.game; $('goalPick').value = S.goalPick;
+$('game').onchange = () => { S.game = $('game').checked; save(); newRound(); };
+$('goalPick').onchange = () => {
+  S.goalPick = $('goalPick').value;
+  if (S.goalPick === 'my') S.goalText = prompt(t('따라 칠 문장을 넣어 주세요'), S.goalText)?.trim() || S.goalText;
+  if (S.goalPick) { S.game = $('game').checked = true; }
+  input.value = ''; save(); newRound();
+};
+$('clear').addEventListener('click', newRound);
+
 /* ---------- 내 세팅 ---------- */
 const NOT_SAVED = ['mine', 'facing', 'mirror', 'ko', 'lang']; // 카메라 방향·언어는 그대로 둔다
 function snapshot() {
@@ -1313,7 +1417,7 @@ function applyMine(set) {
     if (el && el.type !== 'file') { if (el.type === 'checkbox') el.checked = S[k]; else el.value = S[k]; }
   }
   for (const [k] of COLOR) $('c_' + k).value = S.color[k];
-  markPanel(); markArrow(); showSwatches(); showSec(); loadFont();
+  newRound(); markPanel(); markArrow(); showSwatches(); showSec(); loadFont();
   if (beautyOn !== set.beauty) $('beauty').onclick();
   if (arrowOn !== set.arrow) setArrow(set.arrow);
   if (gl) { resizeCanvas(); if (S.res !== oldRes) openCamera().catch(e => alert(cameraError(e))); }
