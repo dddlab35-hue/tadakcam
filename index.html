@@ -136,6 +136,13 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
     <div class="row"><span>둥근 모서리</span><input type="range" id="bgRadius" min="0" max="100"></div>
     <div class="row"><span>크기</span><input type="range" id="tSize" min="3" max="14" step="0.5"></div>
     <div class="row"><span>글자 색</span><input type="color" id="tColor"></div>
+    <div class="row"><span>색 자동 변화</span><select id="tAuto">
+      <option value="off">끄기</option>
+      <option value="xmas">크리스마스</option>
+      <option value="photo">내 사진의 색</option>
+    </select></div>
+    <div class="row"><span>색 뽑을 사진</span><button id="pickPhoto">사진 고르기</button><input type="file" id="tPhoto" accept="image/*" hidden></div>
+    <div class="row" id="swatches"></div>
     <div class="row"><span>글자 효과</span><select id="tStyle">
       <option value="none">없음</option>
       <option value="shadow">그림자</option>
@@ -219,7 +226,7 @@ const PRESETS = {
 };
 const DEFAULTS = { res: '1080', ratio: '9:16', mirror: false, facing: 'environment', color: { ...ZERO },
   tSize: 5, tColor: '#222222', tStyle: 'none', tAlign: 'left', tLines: '2',
-  panel: 'glass', smooth: 60, aWhen: 'palm', aTip: true, aStyle: 'puffy', aColor: '#ff7fb0', aSize: 24, aAlpha: 80, bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, tFix: true, ko: false, x: 0.5, y: 0.25 };
+  panel: 'glass', smooth: 60, aWhen: 'palm', aTip: true, aStyle: 'puffy', aColor: '#ff7fb0', aSize: 24, aAlpha: 80, bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, tFix: true, ko: false, tAuto: 'off', tPalette: [], x: 0.5, y: 0.25 };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('tadakcam2') || '{}') }; } catch (e) {}
 S.color = { ...ZERO, ...S.color };
@@ -248,7 +255,7 @@ const EN = {
   '기본 고딕': 'System sans', '기본 명조': 'System serif',
   '글꼴은 모두 상업적으로 무료(SIL OFL)라 영상에 출처를 표시하지 않아도 돼요.': 'All fonts are free for commercial use (SIL OFL); no on-video credit needed.',
   '뽀얗게': 'Smooth', '뽀얗기 정도': 'Smoothing',
-  '크기': 'Size', '글자 색': 'Color', '모양': 'Style', '그림자': 'Shadow', '테두리': 'Outline',
+  '크기': 'Size', '글자 색': 'Color', '색 자동 변화': 'Color cycle', '끄기': 'Off', '크리스마스': 'Christmas', '내 사진의 색': 'From my photo', '색 뽑을 사진': 'Photo for colors', '사진 고르기': 'Choose photo', '사진을 읽지 못했어요. 다른 사진을 골라 주세요.': 'Could not read that photo. Try another.', '모양': 'Style', '그림자': 'Shadow', '테두리': 'Outline',
   '글꼴': 'Font', '고딕': 'Sans', '명조': 'Serif', '타자기': 'Typewriter', '자동 지움': 'Auto clear', '안 함': 'Off',
   '3초 뒤': 'After 3 s', '5초 뒤': 'After 5 s', '10초 뒤': 'After 10 s', '커서 표시': 'Cursor', '오타 교정': 'Autocorrect',
   '타건 영상을 찍으면서 친 글자를': 'Film your keyboard typing,', '화면에 함께 녹화합니다.': 'and the words are recorded in the video.',
@@ -400,6 +407,38 @@ const PANELS = {
   none:   ['글자만',    { tColor: '#ffffff', tStyle: 'shadow' }],
 };
 const WEIGHTS = { 'Noto Sans KR': 700, 'Nanum Gothic': 700, 'Gowun Dodum': 400, 'Noto Serif KR': 700, 'Nanum Myeongjo': 700, 'Gowun Batang': 700, 'Jua': 400, 'Do Hyeon': 400, 'Black Han Sans': 400, 'Nanum Pen Script': 400, 'Gaegu': 700, 'Hi Melody': 400, 'Gamja Flower': 400, 'Single Day': 400, 'Nanum Gothic Coding': 700 };
+const XMAS = ['#d62828', '#1b8a3a', '#e0a100', '#b5121b', '#0f6b3c'];
+// 사진에서 많이 쓰인 색 중 서로 다른 것 5가지. 선명한 색을 우선한다
+function photoColors(img) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(img, 0, 0, 64, 64);
+  const d = x.getImageData(0, 0, 64, 64).data, bins = new Map();
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 128) continue;
+    const key = (d[i] >> 5) * 64 + (d[i + 1] >> 5) * 8 + (d[i + 2] >> 5);
+    const b = bins.get(key) || [0, 0, 0, 0];
+    b[0]++; b[1] += d[i]; b[2] += d[i + 1]; b[3] += d[i + 2];
+    bins.set(key, b);
+  }
+  const colors = [...bins.values()].map(([n, r, g, b]) => {
+    const rgb = [r / n, g / n, b / n].map(Math.round), max = Math.max(...rgb), sat = max ? (max - Math.min(...rgb)) / max : 0;
+    return { rgb, score: n * (.15 + sat * sat) };
+  }).sort((a, b) => b.score - a.score);
+  const picked = [];
+  for (const { rgb } of colors) {
+    if (picked.every(q => Math.hypot(q[0] - rgb[0], q[1] - rgb[1], q[2] - rgb[2]) > 70)) picked.push(rgb);
+    if (picked.length === 5) break;
+  }
+  return picked.map(q => '#' + q.map(v => v.toString(16).padStart(2, '0')).join(''));
+}
+function showSwatches() {
+  $('swatches').replaceChildren(...S.tPalette.map(color => {
+    const el = document.createElement('i');
+    el.style.cssText = `width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:${color}`;
+    return el;
+  }));
+}
 function textFont(px) {
   const w = WEIGHTS[S.tFont];
   return w ? `${w} ${px}px "${S.tFont}", sans-serif` : `700 ${px}px ${S.tFont}`;
@@ -558,7 +597,18 @@ function drawText(now) {
       ctx.shadowColor = 'transparent'; ctx.fillStyle = 'rgba(45,127,249,.45)';
       ctx.fillRect(tx - u * .08, ty - u * .65, tw + u * .16, u * 1.3);
     }
-    ctx.fillStyle = S.tColor; ctx.fillText(text, tx, ty);
+    ctx.fillStyle = S.tColor;
+    const palette = S.tAuto === 'xmas' ? XMAS : S.tAuto === 'photo' ? S.tPalette : [];
+    if (!palette.length) ctx.fillText(text, tx, ty);
+    else { // 글자마다 다른 색이 0.45초마다 한 칸씩 돌아간다
+      const step = Math.floor(now / 450);
+      let done = '', n = i;
+      for (const ch of Array.from(text)) {
+        if (ch !== ' ') ctx.fillStyle = palette[(step + n++) % palette.length];
+        ctx.fillText(ch, tx + ctx.measureText(done).width, ty);
+        done += ch;
+      }
+    }
     if (cursor && !selected && i === lines.length - 1 && Math.floor(now / 500) % 2 === 0)
       ctx.fillRect(tx + tw + u * .08, ty - u * .55, u * .09, u * 1.1);
     ctx.restore();
@@ -1112,10 +1162,30 @@ for (const [id, [name, preset]] of Object.entries(PANELS)) {
 markPanel();
 loadFont();
 setKorean(S.ko);
+showSwatches();
+$('tAuto').value = S.tAuto;
+$('tAuto').onchange = () => {
+  S.tAuto = $('tAuto').value; save();
+  if (S.tAuto === 'photo' && !S.tPalette.length) $('tPhoto').click();
+};
+$('pickPhoto').onclick = () => $('tPhoto').click();
+$('tPhoto').onchange = async () => { // 사진은 휴대폰 안에서만 읽고 어디에도 보내지 않는다
+  const photo = $('tPhoto').files[0];
+  if (!photo) return;
+  const img = new Image(), url = URL.createObjectURL(photo);
+  img.src = url;
+  try {
+    await img.decode();
+    S.tPalette = photoColors(img); S.tAuto = $('tAuto').value = 'photo';
+    save(); showSwatches();
+  } catch (e) { alert(t('사진을 읽지 못했어요. 다른 사진을 골라 주세요.')); }
+  URL.revokeObjectURL(url); $('tPhoto').value = '';
+};
+$('tColor').addEventListener('input', () => { S.tAuto = $('tAuto').value = 'off'; save(); }); // 직접 고르면 자동 변화 끔
 // 친 글자를 비우고 글자 설정(모양·색·글꼴·위치)을 처음 상태로
 $('resetText').onclick = () => {
   input.value = '';
-  for (const k of ['panel', 'bgColor', 'bgClear', 'bgAlpha', 'bgWidth', 'bgRadius', 'tSize', 'tColor', 'tStyle', 'tAlign', 'tLines', 'tFont', 'tHide', 'tCursor', 'tFix', 'x', 'y']) {
+  for (const k of ['panel', 'bgColor', 'bgClear', 'bgAlpha', 'bgWidth', 'bgRadius', 'tSize', 'tColor', 'tStyle', 'tAlign', 'tLines', 'tFont', 'tHide', 'tCursor', 'tFix', 'tAuto', 'x', 'y']) {
     S[k] = DEFAULTS[k];
     const el = $(k);
     if (el) { if (el.type === 'checkbox') el.checked = S[k]; else el.value = S[k]; }
