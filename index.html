@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="TadakCam">
 <meta name="theme-color" content="#000000">
 <title>TadakCam</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@700&family=Nanum+Gothic:wght@700&family=Gowun+Dodum&family=Noto+Serif+KR:wght@700&family=Nanum+Myeongjo:wght@700&family=Gowun+Batang:wght@700&family=Jua&family=Do+Hyeon&family=Black+Han+Sans&family=Nanum+Pen+Script&family=Gaegu:wght@700&family=Hi+Melody&family=Gamja+Flower&family=Single+Day&family=Nanum+Gothic+Coding:wght@700&display=swap">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { background: #000; color: #fff; overflow: hidden; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
@@ -120,10 +122,26 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
       <option value="center">가운데</option>
     </select></div>
     <div class="row"><span>글꼴</span><select id="tFont">
-      <option value="sans-serif">고딕</option>
-      <option value="serif">명조</option>
+      <option value="sans-serif">기본 고딕</option>
+      <option value="serif">기본 명조</option>
       <option value="monospace">타자기</option>
+      <option value="Noto Sans KR">본고딕</option>
+      <option value="Nanum Gothic">나눔고딕</option>
+      <option value="Gowun Dodum">고운돋움</option>
+      <option value="Noto Serif KR">본명조</option>
+      <option value="Nanum Myeongjo">나눔명조</option>
+      <option value="Gowun Batang">고운바탕</option>
+      <option value="Jua">주아 (동글)</option>
+      <option value="Do Hyeon">도현 (간판)</option>
+      <option value="Black Han Sans">검은고딕 (굵은 제목)</option>
+      <option value="Nanum Pen Script">나눔손글씨 펜</option>
+      <option value="Gaegu">개구 (손글씨)</option>
+      <option value="Hi Melody">하이멜로디</option>
+      <option value="Gamja Flower">감자꽃</option>
+      <option value="Single Day">싱글데이</option>
+      <option value="Nanum Gothic Coding">코딩 글꼴</option>
     </select></div>
+    <p style="font-size:11px;color:#888">글꼴은 모두 상업적으로 무료(SIL OFL)라 영상에 출처를 표시하지 않아도 돼요.</p>
     <div class="row"><span>자동 지움</span><select id="tHide">
       <option value="0">안 함</option>
       <option value="3">3초 뒤</option>
@@ -195,6 +213,9 @@ const EN = {
   '4줄': '4 lines', '5줄': '5 lines', '배경 색': 'Fill color', '투명하게': 'See-through', '진하기': 'Opacity', '영역 너비': 'Width',
   '둥근 모서리': 'Corners', '글자 효과': 'Effect', '없음': 'None', '정렬': 'Align', '왼쪽': 'Left', '가운데': 'Center',
   '타이핑 영역은 화면을 손가락으로 끌어서 옮기세요.': 'Drag on the picture to move the typing area.',
+  '본고딕': 'Noto Sans', '나눔고딕': 'Nanum Gothic', '고운돋움': 'Gowun Dodum', '본명조': 'Noto Serif', '나눔명조': 'Nanum Myeongjo', '고운바탕': 'Gowun Batang', '주아 (동글)': 'Jua (round)', '도현 (간판)': 'Do Hyeon (signboard)', '검은고딕 (굵은 제목)': 'Black Han Sans (heavy)', '나눔손글씨 펜': 'Nanum Pen', '개구 (손글씨)': 'Gaegu (hand)', '하이멜로디': 'Hi Melody', '감자꽃': 'Gamja Flower', '싱글데이': 'Single Day', '코딩 글꼴': 'Coding', 
+  '기본 고딕': 'System sans', '기본 명조': 'System serif',
+  '글꼴은 모두 상업적으로 무료(SIL OFL)라 영상에 출처를 표시하지 않아도 돼요.': 'All fonts are free for commercial use (SIL OFL); no on-video credit needed.',
   '크기': 'Size', '글자 색': 'Color', '모양': 'Style', '그림자': 'Shadow', '테두리': 'Outline',
   '글꼴': 'Font', '고딕': 'Sans', '명조': 'Serif', '타자기': 'Typewriter', '자동 지움': 'Auto clear', '안 함': 'Off',
   '3초 뒤': 'After 3 s', '5초 뒤': 'After 5 s', '10초 뒤': 'After 10 s', '커서 표시': 'Cursor',
@@ -321,6 +342,15 @@ const PANELS = {
   window: ['컴퓨터 창', { bgColor: '#1e1e1e', bgClear: true,  bgAlpha: 80, tColor: '#7dff9b', tStyle: 'none' }],
   none:   ['글자만',    { tColor: '#ffffff', tStyle: 'shadow' }],
 };
+const WEIGHTS = { 'Noto Sans KR': 700, 'Nanum Gothic': 700, 'Gowun Dodum': 400, 'Noto Serif KR': 700, 'Nanum Myeongjo': 700, 'Gowun Batang': 700, 'Jua': 400, 'Do Hyeon': 400, 'Black Han Sans': 400, 'Nanum Pen Script': 400, 'Gaegu': 700, 'Hi Melody': 400, 'Gamja Flower': 400, 'Single Day': 400, 'Nanum Gothic Coding': 700 };
+function textFont(px) {
+  const w = WEIGHTS[S.tFont];
+  return w ? `${w} ${px}px "${S.tFont}", sans-serif` : `700 ${px}px ${S.tFont}`;
+}
+// 친 글자에 필요한 글꼴 조각을 미리 받아 둔다
+function loadFont() {
+  if (WEIGHTS[S.tFont]) document.fonts.load(textFont(40), input.value || '타닥 Tadak').catch(() => {});
+}
 function box(x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2);
   ctx.beginPath(); ctx.moveTo(x + r, y);
@@ -414,7 +444,7 @@ function drawText(now) {
   if (!panel && !input.value && !cursor) return;
   const W = view.width, H = view.height, rows = +S.tLines;
   const u = Math.round(Math.min(W, H) * S.tSize / 100);
-  const font = `700 ${u}px ${S.tFont}`;
+  const font = textFont(u);
   ctx.font = font; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
   const head = ['spring', 'window'].includes(S.panel) ? u * .8 : 0;
   const padL = S.panel === 'letter' || S.panel === 'book' ? u * 1.6 : u * .8, padR = u * .8, pad = u * .5;
@@ -572,7 +602,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- 화면 조작 ---------- */
-input.addEventListener('input', () => lastTyped = performance.now());
+input.addEventListener('input', () => { lastTyped = performance.now(); loadFont(); });
 input.addEventListener('compositionstart', () => composing = true);
 input.addEventListener('compositionend', () => { composing = false; lastTyped = performance.now(); });
 $('clear').onclick = () => { input.value = ''; };
@@ -636,12 +666,14 @@ for (const [id, [name, preset]] of Object.entries(PANELS)) {
   $('panels').append(b);
 }
 markPanel();
+loadFont();
 for (const id of ['res', 'ratio', 'mirror', 'tSize', 'tColor', 'tStyle', 'tFont', 'tHide', 'tCursor',
   'tLines', 'tAlign', 'bgColor', 'bgClear', 'bgAlpha', 'bgWidth', 'bgRadius']) {
   const el = $(id), check = el.type === 'checkbox';
   if (check) el.checked = S[id]; else el.value = S[id];
   el.addEventListener(el.tagName === 'SELECT' || check ? 'change' : 'input', async () => {
     S[id] = check ? el.checked : el.value; save();
+    if (id === 'tFont') loadFont();
     if (id === 'res' || id === 'ratio') {
       if (!gl) return;
       resizeCanvas();
