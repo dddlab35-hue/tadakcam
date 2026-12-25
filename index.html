@@ -60,6 +60,8 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
 #pickBox[hidden] { display: none; }
 #goalBox { position: absolute; box-sizing: border-box; padding: 8px 12px; border-radius: 10px; background: rgba(0,0,0,.55); color: #fff; font-weight: 700; text-align: center; line-height: 1.45; word-break: keep-all; pointer-events: none; }
 #goalBox[hidden] { display: none; }
+#goalBox div { opacity: .5; } #goalBox div.now { opacity: 1; }
+#goalName, #goalBody { display: block; width: 100%; box-sizing: border-box; margin-bottom: 8px; padding: 10px; border-radius: 10px; border: 1px solid #555; background: #111; color: #fff; font: 16px sans-serif; -webkit-user-select: text; user-select: text; }
 #gameBar { position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 8px; z-index: 3; pointer-events: none; }
 #gameBar[hidden], #gameBar [hidden], #app.live #gameBar { display: none; }
 #gameBar button { pointer-events: auto; }
@@ -133,6 +135,15 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
     <div class="row"><span>화살표 크기</span><input type="range" id="aSize" min="10" max="45"></div>
     <div class="row"><span>화살표 진하기</span><input type="range" id="aAlpha" min="30" max="100"></div>
     <label class="row"><span>뽀얗기 정도</span><input type="range" id="smooth" min="10" max="100"></label>
+  </div>
+
+  <div class="sheet" id="goalSheet">
+    <h2>내 문장·가사 <button class="close">닫기</button></h2>
+    <input id="goalName" placeholder="제목 (예: 좋아하는 노래)" autocomplete="off">
+    <textarea id="goalBody" rows="6" placeholder="따라 칠 글을 적거나 붙여 넣으세요. 줄을 나눠 적으면 그대로 보여 줍니다."></textarea>
+    <button id="saveGoal" style="width:100%">저장하고 이 글로 시작</button>
+    <div id="goalList"></div>
+    <p style="font-size:12px;color:#999;margin-top:8px">이 휴대폰에만 저장합니다.</p>
   </div>
 
   <div class="sheet" id="mySheet">
@@ -215,8 +226,8 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
       <option value="">없음 (자유롭게)</option>
       <option value="ko">크리스마스 (한글)</option>
       <option value="en">크리스마스 (영어)</option>
-      <option value="my">직접 입력</option>
     </select></div>
+    <div class="row"><span>내 문장·가사</span><button id="openGoals">저장·관리</button></div>
     <div class="row"><span>커서 표시</span><input type="checkbox" id="tCursor"></div>
     <p style="font-size:12px;color:#999">타이핑 영역은 화면을 손가락으로 끌어서 옮기세요.</p>
     <button id="resetText" style="width:100%;margin-top:8px">글자 초기화</button>
@@ -267,7 +278,7 @@ const PRESETS = {
 };
 const DEFAULTS = { res: '1080', ratio: '9:16', mirror: false, facing: 'environment', color: { ...ZERO },
   tSize: 5, tColor: '#222222', tStyle: 'none', tAlign: 'left', tLines: '2',
-  panel: 'glass', smooth: 60, aWhen: 'palm', aTip: true, aStyle: 'puffy', aColor: '#ff7fb0', aSize: 24, aAlpha: 80, bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, tFix: true, ko: false, tAuto: 'off', tPalette: [], tEvery: 'letter', tSec: 0.5, mine: [], game: false, goalPick: '', goalText: '', x: 0.5, y: 0.25 };
+  panel: 'glass', smooth: 60, aWhen: 'palm', aTip: true, aStyle: 'puffy', aColor: '#ff7fb0', aSize: 24, aAlpha: 80, bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, tFix: true, ko: false, tAuto: 'off', tPalette: [], tEvery: 'letter', tSec: 0.5, mine: [], game: false, goalPick: '', goalText: '', texts: [], x: 0.5, y: 0.25 };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('tadakcam2') || '{}') }; } catch (e) {}
 S.color = { ...ZERO, ...S.color };
@@ -298,7 +309,7 @@ const EN = {
   '뽀얗게': 'Smooth', '뽀얗기 정도': 'Smoothing',
   '크기': 'Size', '글자 색': 'Color', '색 자동 변화': 'Color cycle', '★ 세팅': '★ Sets', '내 세팅': 'My settings', '지금 설정 저장': 'Save current settings', '글자·색·화살표·화질·색보정 설정을 통째로 저장합니다. 친 글자는 저장하지 않습니다.': 'Saves text, colors, arrow, quality and color correction. Typed words are not saved.', '세팅 이름 (같은 이름이면 덮어씁니다)': 'Name (same name overwrites)', '세팅': 'Set', '세팅을 지울까요?': '— delete this set?', '화면에서 고른 색': 'From screen area', '화면에서 색 뽑기': 'Pick from screen', '네모': 'Box', '자유 모양': 'Freehand', '색을 뽑을 곳을 손가락으로 둘러 그려 주세요': 'Circle the area to pick colors', '바뀌는 주기': 'Change every', '글자마다 흐르듯': 'Letter by letter', '시간마다 전체': 'Timed, all text', '단어마다': 'Each word', '문장마다': 'Each sentence', '줄마다 (Enter)': 'Each line (Enter)', '바뀌는 시간': 'Interval', '초': ' s', '색을 뽑았어요': 'Colors picked', '색을 뽑을 곳을 손가락으로 끌어 주세요': 'Drag over the area to pick colors', '끄기': 'Off', '크리스마스': 'Christmas', '내 사진의 색': 'From my photo', '색 뽑을 사진': 'Photo for colors', '사진 고르기': 'Choose photo', '사진을 읽지 못했어요. 다른 사진을 골라 주세요.': 'Could not read that photo. Try another.', '모양': 'Style', '그림자': 'Shadow', '테두리': 'Outline',
   '글꼴': 'Font', '고딕': 'Sans', '명조': 'Serif', '타자기': 'Typewriter', '자동 지움': 'Auto clear', '안 함': 'Off',
-  '3초 뒤': 'After 3 s', '5초 뒤': 'After 5 s', '10초 뒤': 'After 10 s', '커서 표시': 'Cursor', '타자 점수 (Enter 3번)': 'Typing score (Enter ×3)', '따라 칠 문장': 'Sentence to type', '없음 (자유롭게)': 'None (free)', '크리스마스 (한글)': 'Christmas (Korean)', '크리스마스 (영어)': 'Christmas (English)', '직접 입력': 'My own', '따라 칠 문장을 넣어 주세요': 'Enter a sentence to type', '타닥 장인': 'Master', '타닥 고수': 'Pro', '타닥 중수': 'Good', '타닥 새싹': 'Rookie', '점': ' pts', '오타': 'Typos', '고친 횟수': 'Fixes', '오타·빠짐': 'Wrong/missing', '분당': 'Per min', '타': ' keys', 'Enter 다시 도전 · 두 번 다른 문장': 'Enter: retry · twice: next sentence', 'Enter 다시 도전': 'Enter: retry', '▶ 시작': '▶ Start', '↺ 다시 치기': '↺ Retry', '▶ 시작을 눌러야 시간을 재고 점수가 나와요': 'Press ▶ Start to time your typing and get a score', '오타 교정': 'Autocorrect',
+  '3초 뒤': 'After 3 s', '5초 뒤': 'After 5 s', '10초 뒤': 'After 10 s', '커서 표시': 'Cursor', '타자 점수 (Enter 3번)': 'Typing score (Enter ×3)', '따라 칠 문장': 'Sentence to type', '없음 (자유롭게)': 'None (free)', '크리스마스 (한글)': 'Christmas (Korean)', '크리스마스 (영어)': 'Christmas (English)', '내 문장·가사': 'My texts & lyrics', '저장·관리': 'Manage', '저장하고 이 글로 시작': 'Save and use this', '이 휴대폰에만 저장합니다.': 'Stored only on this phone.', '글을 지울까요?': '— delete this text?', '따라 칠 글을 먼저 넣어 주세요': 'Add some text first', '타닥 장인': 'Master', '타닥 고수': 'Pro', '타닥 중수': 'Good', '타닥 새싹': 'Rookie', '점': ' pts', '오타': 'Typos', '고친 횟수': 'Fixes', '오타·빠짐': 'Wrong/missing', '분당': 'Per min', '타': ' keys', 'Enter 다시 도전 · 두 번 다른 문장': 'Enter: retry · twice: next sentence', 'Enter 다시 도전': 'Enter: retry', '▶ 시작': '▶ Start', '↺ 다시 치기': '↺ Retry', '▶ 시작을 눌러야 시간을 재고 점수가 나와요': 'Press ▶ Start to time your typing and get a score', '오타 교정': 'Autocorrect',
   '타건 영상을 찍으면서 친 글자를': 'Film your keyboard typing,', '화면에 함께 녹화합니다.': 'and the words are recorded in the video.',
   '카메라 켜기': 'Start camera', '앱으로 설치: Safari에서 열고 공유 버튼 → 홈 화면에 추가': 'Install: open in Safari, tap Share → Add to Home Screen', '사진첩에 저장 / 공유': 'Save / Share', '파일로 내려받기': 'Download file', '다시 찍기': 'Record again',
   '밝기': 'Brightness', '대비': 'Contrast', '채도': 'Saturation', '색온도': 'Warmth', '색조': 'Tint',
@@ -1206,15 +1217,34 @@ const GOALS = {
 };
 for (const [key, text] of Object.entries(GOALS)) {
   if (key === 'ko' || key === 'en') continue;
-  $('goalPick').add(new Option(text, key), $('goalPick').querySelector('[value="my"]'));
+  $('goalPick').add(new Option(text, key));
 }
-const goal = () => !S.game ? '' : S.goalPick === 'my' ? S.goalText : GOALS[S.goalPick] || '';
+// 직접 저장한 글은 'u:번호' 로 고른다
+const myText = () => S.texts.find(x => 'u:' + x.id === S.goalPick);
+function fillGoals() {
+  const pick = $('goalPick');
+  [...pick.options].filter(o => o.value.startsWith('u:')).forEach(o => o.remove());
+  S.texts.forEach(x => pick.add(new Option('♪ ' + x.name, 'u:' + x.id)));
+  pick.value = S.goalPick;
+}
+if (S.goalText && !S.texts.length) { // 예전에 '직접 입력'한 문장 옮기기
+  S.texts = [{ id: 1, name: S.goalText.slice(0, 16), text: S.goalText }];
+  if (S.goalPick === 'my') S.goalPick = 'u:1';
+  S.goalText = '';
+}
+fillGoals();
+// 긴 글은 짧은 줄로 나눠, 지금 칠 줄과 다음 두 줄만 보여 준다
+function goalLines(text) {
+  return text.split('\n').flatMap(line => line.match(/.{1,32}(\s|$)|\S+(\s|$)/g) || []).map(x => x.trim()).filter(Boolean);
+}
+const goal = () => !S.game ? '' : myText()?.text || GOALS[S.goalPick] || '';
 let round = { start: 0, last: 0, fixes: 0 }, enters = [], result = null;
 let againTimer = 0; // 점수판에서 Enter 를 한 번 눌렀는지 두 번 눌렀는지 기다리는 시간
 const newRound = () => { round = { start: 0, last: 0, fixes: 0 }; enters = []; result = null; clearTimeout(againTimer); againTimer = 0; };
 // 다음 문장: 한영 상태가 '한'이면 한글, 'A'면 영어
 function nextSentence() {
-  const list = Object.keys(GOALS).filter(k => (k === 'en' || /^e\d/.test(k)) !== S.ko);
+  const list = myText() ? S.texts.map(x => 'u:' + x.id) // 내 글을 치던 중이면 내 글끼리
+    : Object.keys(GOALS).filter(k => (k === 'en' || /^e\d/.test(k)) !== S.ko);
   S.goalPick = $('goalPick').value = list[(list.indexOf(S.goalPick) + 1) % list.length];
   save();
 }
@@ -1249,7 +1279,7 @@ function finishRound() {
   if (!text) return;
   if (!round.start) { $('hint').textContent = t('▶ 시작을 눌러야 시간을 재고 점수가 나와요'); $('hint').classList.remove('ok'); return; }
   const sec = Math.max(1, (round.last - round.start) / 1000);
-  const wrong = target ? distance(Array.from(text.replace(/\n/g, ' ')), Array.from(target)) : (text.match(/[ㄱ-ㅣ]/g) || []).length;
+  const wrong = target ? distance(Array.from(text.replace(/\s+/g, ' ')), Array.from(target.replace(/\s+/g, ' '))) : (text.match(/[ㄱ-ㅣ]/g) || []).length;
   const base = target ? 100 * Math.max(0, 1 - wrong / target.length) : 100 - wrong * 5;
   const score = Math.max(0, Math.round(base - round.fixes));
   result = { score, wrong, fixes: round.fixes, speed: Math.round(strokes(text) / sec * 60), sec: Math.round(sec), at: performance.now() };
@@ -1306,7 +1336,18 @@ function showGoal() {
   const el = $('goalBox'), target = result ? '' : goal();
   if (el.hidden !== !target) el.hidden = !target;
   if (!target) return;
-  if (el.textContent !== target) el.textContent = target;
+  const lines = goalLines(target), count = x => x.replace(/\s/g, '').length;
+  let at = 0, sum = 0;
+  while (at < lines.length - 1 && (sum += count(lines[at])) <= count(input.value)) at++;
+  const from = Math.max(0, Math.min(at, lines.length - 3)), key = from + ':' + at + ':' + target;
+  if (el.dataset.key !== key) {
+    el.dataset.key = key;
+    el.replaceChildren(...lines.slice(from, from + 3).map((line, i) => {
+      const row = document.createElement('div'); row.textContent = line;
+      if (lines.length === 1 || from + i === at) row.className = 'now';
+      return row;
+    }));
+  }
   Object.assign(el.style, { left: view.offsetLeft + view.offsetWidth * .05 + 'px', width: view.offsetWidth * .9 + 'px',
     top: view.offsetTop + view.offsetHeight * .76 + 'px', fontSize: Math.max(12, Math.min(view.offsetWidth, view.offsetHeight) * .036) + 'px' });
 }
@@ -1348,6 +1389,7 @@ const focusInput = () => { if (!busy()) input.focus({ preventScroll: true }); };
 document.addEventListener('keydown', e => {
   if (e.code && !hasKeyboard) { hasKeyboard = true; showHint(); }
   if (!$('start').hidden || !$('result').hidden) return;
+  if (e.target.closest?.('#goalSheet')) return; // 내 글을 적는 중에는 가로채지 않는다
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!e.repeat) $('rec').click(); return; }
   if (e.key === 'Escape') { e.preventDefault(); input.value = ''; closeSheets(); focusInput(); return; }
   if (document.activeElement !== input) { closeSheets(); focusInput(); }
@@ -1482,7 +1524,6 @@ $('game').checked = S.game; $('goalPick').value = S.goalPick;
 $('game').onchange = () => { S.game = $('game').checked; save(); newRound(); };
 $('goalPick').onchange = () => {
   S.goalPick = $('goalPick').value;
-  if (S.goalPick === 'my') S.goalText = prompt(t('따라 칠 문장을 넣어 주세요'), S.goalText)?.trim() || S.goalText;
   if (S.goalPick) { S.game = $('game').checked = true; }
   input.value = ''; save(); newRound();
 };
@@ -1491,8 +1532,42 @@ $('gameStart').onclick = () => { resetRound(); round.start = round.last = perfor
 $('gameReset').onclick = () => { resetRound(); focusInput(); };
 for (const id of ['gameStart', 'gameReset']) $(id).addEventListener('pointerdown', e => e.preventDefault());
 
+/* ---------- 내 문장·가사 저장 ---------- */
+let editing = null;
+function useGoal(id) {
+  S.goalPick = 'u:' + id; S.game = $('game').checked = true; save(); fillGoals(); resetRound();
+}
+function showGoals() {
+  $('goalList').replaceChildren(...S.texts.map(x => {
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;margin-top:8px';
+    const button = (label, onclick) => { const b = document.createElement('button'); b.textContent = label; b.onclick = onclick; row.append(b); return b; };
+    button(x.name, () => { useGoal(x.id); closeSheets(); focusInput(); }).style.flex = '1';
+    button('✎', () => { editing = x.id; $('goalName').value = x.name; $('goalBody').value = x.text; $('goalSheet').scrollTop = 0; });
+    button('✕', () => {
+      if (!confirm(`"${x.name}" ${t('글을 지울까요?')}`)) return;
+      S.texts = S.texts.filter(y => y !== x);
+      if (S.goalPick === 'u:' + x.id) S.goalPick = '';
+      save(); fillGoals(); showGoals();
+    });
+    return row;
+  }));
+}
+$('openGoals').onclick = () => {
+  closeSheets(); input.blur(); editing = null; $('goalName').value = $('goalBody').value = '';
+  showGoals(); $('goalSheet').classList.add('open');
+};
+$('saveGoal').onclick = () => {
+  // 빈 줄은 뺀다 (Enter 세 번은 '끝내기'라서)
+  const text = $('goalBody').value.split('\n').map(x => x.trim()).filter(Boolean).join('\n');
+  if (!text) return alert(t('따라 칠 글을 먼저 넣어 주세요'));
+  const name = $('goalName').value.trim() || text.split('\n')[0].slice(0, 16);
+  let item = S.texts.find(x => x.id === editing);
+  if (item) Object.assign(item, { name, text }); else S.texts.push(item = { id: Date.now(), name, text });
+  useGoal(item.id); closeSheets(); document.activeElement.blur(); focusInput();
+};
+
 /* ---------- 내 세팅 ---------- */
-const NOT_SAVED = ['mine', 'facing', 'mirror', 'ko', 'lang']; // 카메라 방향·언어는 그대로 둔다
+const NOT_SAVED = ['mine', 'texts', 'facing', 'mirror', 'ko', 'lang']; // 카메라 방향·언어는 그대로 둔다
 function snapshot() {
   const copy = JSON.parse(JSON.stringify(S));
   for (const k of NOT_SAVED) delete copy[k];
@@ -1533,7 +1608,7 @@ $('saveMine').onclick = () => {
 showMine();
 
 /* ---------- 새 버전 확인: 휴대폰이 예전 화면을 붙들고 있으면 새로 불러온다 ---------- */
-const BUILD = '12-25 v5'; // 배포할 때마다 올린다
+const BUILD = '12-25 v6'; // 배포할 때마다 올린다
 $('build').textContent = BUILD;
 async function checkVersion() {
   if ($('start').hidden || getComputedStyle($('start')).display === 'none') return; // 촬영 중에는 건드리지 않는다
