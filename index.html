@@ -104,6 +104,12 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
     <div id="sliders"></div>
     <h2 style="margin-top:14px">손가락 화살표</h2>
     <div class="chips" id="arrowStyles"></div>
+    <div class="row"><span>나오는 때</span><select id="aWhen">
+      <option value="palm">손을 뒤집었을 때 (손바닥이 보임)</option>
+      <option value="back">손등·손톱이 보일 때</option>
+      <option value="any">항상</option>
+    </select></div>
+    <div class="row"><span>손끝만 보여도</span><input type="checkbox" id="aTip"></div>
     <div class="row"><span>화살표 색</span><input type="color" id="aColor"></div>
     <div class="row"><span>화살표 크기</span><input type="range" id="aSize" min="10" max="45"></div>
     <div class="row"><span>화살표 진하기</span><input type="range" id="aAlpha" min="30" max="100"></div>
@@ -205,7 +211,7 @@ const PRESETS = {
 };
 const DEFAULTS = { res: '1080', ratio: '9:16', mirror: false, facing: 'environment', color: { ...ZERO },
   tSize: 5, tColor: '#222222', tStyle: 'none', tAlign: 'left', tLines: '2',
-  panel: 'glass', smooth: 60, aStyle: 'puffy', aColor: '#ff7fb0', aSize: 24, aAlpha: 80, bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, x: 0.5, y: 0.25 };
+  panel: 'glass', smooth: 60, aWhen: 'palm', aTip: true, aStyle: 'puffy', aColor: '#ff7fb0', aSize: 24, aAlpha: 80, bgColor: '#ffffff', bgClear: true, bgAlpha: 55, bgWidth: 90, bgRadius: 50, tFont: 'sans-serif', tHide: '0', tCursor: true, x: 0.5, y: 0.25 };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('tadakcam2') || '{}') }; } catch (e) {}
 S.color = { ...ZERO, ...S.color };
@@ -223,7 +229,7 @@ const EN = {
   '4K·QHD는 휴대폰 성능에 따라 끊길 수 있어요. 처음에는 FHD를 권합니다.': '4K and QHD may stutter on some phones. Start with FHD.',
   '화살표': 'Arrow', '손가락 화살표': 'Finger arrow', '화살표 색': 'Arrow color', '화살표 크기': 'Arrow size', '화살표 진하기': 'Arrow opacity',
   '통통': 'Puffy', '하트': 'Heart', '반짝': 'Sparkle', '곡선': 'Curvy', '발바닥': 'Paw',
-  '손 인식 준비 중…': 'Loading hand tracking…', '손이 안 보여요 · 손바닥까지 나오게 해 주세요': 'No hand — show your palm too', '손은 보여요 · 검지만 펴 주세요': 'Hand found — extend only your index finger', '가리키는 중 · 화살표 표시': 'Pointing — arrow on', '손 인식 오류: ': 'Hand tracking error: ',
+  '손 인식 준비 중…': 'Loading hand tracking…', '손이 안 보여요': 'No hand', '손 방향이 달라요 · 뒤집어 주세요': 'Turn your hand over', '손끝 인식 · 화살표 표시': 'Fingertip — arrow on', '나오는 때': 'Show when', '손끝만 보여도': 'Fingertip only', '손을 뒤집었을 때 (손바닥이 보임)': 'Hand flipped (palm visible)', '손등·손톱이 보일 때': 'Back of hand and nails', '항상': 'Always', '손은 보여요 · 검지만 펴 주세요': 'Hand found — extend only your index finger', '가리키는 중 · 화살표 표시': 'Pointing — arrow on', '손 인식 오류: ': 'Hand tracking error: ',
   '손 인식을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.': 'Could not load hand tracking. Check your connection.',
   '라이브 화면': 'Live view', '글자 초기화': 'Reset text', '펼친 책': 'Open book', '흐린 유리': 'Frosted', '단색': 'Solid', '편지지': 'Letter', '책': 'Book', '스프링 노트': 'Notebook', '메모지': 'Sticky note',
   '말풍선': 'Bubble', '컴퓨터 창': 'Window', '글자만': 'Text only', '줄 수': 'Lines', '1줄': '1 line', '2줄': '2 lines', '3줄': '3 lines',
@@ -725,6 +731,56 @@ function isPointing(w) {
     && folded(9) && folded(13) && folded(17)                  // 중지·약지·새끼는 접고
     && d(4, 5) < d(0, 9) * 1.15;                              // 엄지는 크게 벌리지 않기
 }
+// 손바닥이 카메라를 향하는지. 인식기는 좌우반전 영상을 가정하므로 일반 영상에서는 'Left'가 실제 오른손
+function palmFacing(pts, label) {
+  const ax = (pts[5].x - pts[0].x) * video.videoWidth, ay = (pts[5].y - pts[0].y) * video.videoHeight;
+  const bx = (pts[17].x - pts[0].x) * video.videoWidth, by = (pts[17].y - pts[0].y) * video.videoHeight;
+  return (ax * by - ay * bx > 0) === (label === 'Left');
+}
+
+// 손 전체가 안 보일 때: 화면 가장자리에서 들어온 길쭉한 살색 하나를 손가락으로 본다
+const tipCanvas = document.createElement('canvas');
+const tipCtx = tipCanvas.getContext('2d', { willReadFrequently: true });
+function findFingertip() {
+  const W = 120, H = Math.max(2, Math.round(W * video.videoHeight / video.videoWidth));
+  if (tipCanvas.width !== W || tipCanvas.height !== H) { tipCanvas.width = W; tipCanvas.height = H; }
+  tipCtx.drawImage(video, 0, 0, W, H);
+  const px = tipCtx.getImageData(0, 0, W, H).data, skin = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
+    const cb = 128 - .1687 * r - .3313 * g + .5 * b, cr = 128 + .5 * r - .4187 * g - .0813 * b;
+    skin[i] = cb > 77 && cb < 127 && cr > 135 && cr < 175 && r > 60 ? 1 : 0;
+  }
+  const blobs = [];
+  for (let i = 0; i < W * H; i++) {
+    if (skin[i] !== 1) continue;
+    const pts = [i]; skin[i] = 2;
+    for (let n = 0; n < pts.length; n++) {
+      const q = pts[n], x = q % W;
+      for (const m of [x > 0 ? q - 1 : -1, x < W - 1 ? q + 1 : -1, q - W, q + W])
+        if (m >= 0 && m < W * H && skin[m] === 1) { skin[m] = 2; pts.push(m); }
+    }
+    if (pts.length > W * H * .004) blobs.push(pts);
+  }
+  if (blobs.length !== 1 || blobs[0].length > W * H * .15) return null; // 여러 개면 타건 중인 손으로 본다
+  const pts = blobs[0].map(q => [q % W, (q / W) | 0]);
+  const edge = pts.filter(([x, y]) => x === 0 || y === 0 || x === W - 1 || y === H - 1);
+  if (!edge.length) return null;
+  const mean = list => list.reduce((a, [x, y]) => [a[0] + x / list.length, a[1] + y / list.length], [0, 0]);
+  const [mx, my] = mean(pts);
+  let xx = 0, yy = 0, xy = 0;
+  for (const [x, y] of pts) { xx += (x - mx) ** 2; yy += (y - my) ** 2; xy += (x - mx) * (y - my); }
+  xx /= pts.length; yy /= pts.length; xy /= pts.length;
+  const root = Math.sqrt((xx - yy) ** 2 + 4 * xy * xy), big = (xx + yy + root) / 2, small = (xx + yy - root) / 2;
+  if (big < small * 3 || Math.sqrt(small) * 3.5 > Math.min(W, H) * .25) return null; // 길쭉하고 가늘어야 함
+  let angle = .5 * Math.atan2(2 * xy, xx - yy), ux = Math.cos(angle), uy = Math.sin(angle);
+  const [ex, ey] = mean(edge);
+  if ((mx - ex) * ux + (my - ey) * uy < 0) { ux = -ux; uy = -uy; }
+  let best = -1e9, tip = null;
+  for (const [x, y] of pts) { const v = (x - mx) * ux + (y - my) * uy; if (v > best) { best = v; tip = [x, y]; } }
+  return { base: { x: (tip[0] - ux * 12) / W, y: (tip[1] - uy * 12) / H }, tip: { x: (tip[0] + .5) / W, y: (tip[1] + .5) / H } };
+}
+
 // 카메라 좌표(0~1)를 저장 화면 좌표로 (잘라내기·좌우반전 반영)
 function toCanvas(pt) {
   const va = video.videoWidth / video.videoHeight, ca = view.width / view.height;
@@ -736,15 +792,19 @@ function detect(now) {
   if (!landmarker || now - lastDetect < 60 || video.currentTime === detectedTime) return;
   lastDetect = now; detectedTime = video.currentTime;
   const r = landmarker.detectForVideo(video, now);
-  const i = (r.worldLandmarks || []).findIndex(isPointing);
-  const state = i >= 0 ? 2 : r.landmarks.length ? 1 : 0;
+  const pointing = (r.worldLandmarks || []).map(isPointing);
+  const sideOk = n => S.aWhen === 'any' || palmFacing(r.landmarks[n], r.handednesses[n][0].categoryName) === (S.aWhen === 'palm');
+  const i = pointing.findIndex((ok, n) => ok && sideOk(n));
+  const found = i >= 0 ? { base: r.landmarks[i][5], tip: r.landmarks[i][8] }
+    : S.aTip && !r.landmarks.length ? findFingertip() : null;
+  const state = found ? (i >= 0 ? 2 : 4) : pointing.some(Boolean) ? 3 : r.landmarks.length ? 1 : 0;
   if (state !== handState) { handState = state; showHint(); }
-  if (i < 0) {
+  if (!found) {
     aim.seen = 0;
     if (++aim.miss > 4) aim.show = false;
     return;
   }
-  const [bx, by] = toCanvas(r.landmarks[i][5]), [tx, ty] = toCanvas(r.landmarks[i][8]);
+  const [bx, by] = toCanvas(found.base), [tx, ty] = toCanvas(found.tip);
   const len = Math.hypot(tx - bx, ty - by) || 1, dx = (tx - bx) / len, dy = (ty - by) / len;
   const k = aim.show ? .55 : 1; // 떨림 줄이기
   aim.x += (tx - aim.x) * k; aim.y += (ty - aim.y) * k;
@@ -822,6 +882,8 @@ for (const [id, [name]] of Object.entries(ARROWS)) {
   $('arrowStyles').append(b);
 }
 markArrow();
+$('aWhen').value = S.aWhen; $('aWhen').onchange = () => { S.aWhen = $('aWhen').value; save(); };
+$('aTip').checked = S.aTip; $('aTip').onchange = () => { S.aTip = $('aTip').checked; save(); };
 for (const id of ['aColor', 'aSize', 'aAlpha']) { $(id).value = S[id]; $(id).oninput = () => { S[id] = $(id).value; save(); }; }
 
 /* ---------- 화면 조작 ---------- */
@@ -834,8 +896,8 @@ $('clear').onclick = () => { input.value = ''; };
 let hasKeyboard = false;
 function showHint() {
   if (typeof arrowOn !== 'undefined' && arrowOn) {
-    $('hint').textContent = t(loading ? '손 인식 준비 중…' : ['손이 안 보여요 · 손바닥까지 나오게 해 주세요', '손은 보여요 · 검지만 펴 주세요', '가리키는 중 · 화살표 표시'][handState]);
-    $('hint').classList.toggle('ok', !loading && handState === 2);
+    $('hint').textContent = t(loading ? '손 인식 준비 중…' : ['손이 안 보여요', '손은 보여요 · 검지만 펴 주세요', '가리키는 중 · 화살표 표시', '손 방향이 달라요 · 뒤집어 주세요', '손끝 인식 · 화살표 표시'][handState]);
+    $('hint').classList.toggle('ok', !loading && (handState === 2 || handState === 4));
     return;
   }
   $('hint').textContent = t(hasKeyboard ? '키보드 연결됨 · Ctrl(⌘)+Enter 녹화 · Esc 지움' : '블루투스·C타입 키보드를 연결하고 아무 키나 눌러 보세요');
