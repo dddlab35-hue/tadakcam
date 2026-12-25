@@ -21,7 +21,9 @@ button:disabled, select:disabled { opacity: .35; }
 #view { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; touch-action: none; }
 #timer { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: #e33; border-radius: 8px; padding: 2px 10px; font-size: 14px; display: none; pointer-events: none; }
 #typeRow { display: flex; gap: 6px; padding: 6px 8px 0; }
-#input { flex: 1; min-width: 0; height: 42px; resize: none; background: #1c1c1c; color: #fff; border: 1px solid #444; border-radius: 10px; padding: 9px 10px; font-family: inherit; font-size: 16px; line-height: 1.4; }
+#input { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; font-size: 16px; resize: none; border: 0; pointer-events: none; }
+#hint { flex: 1; min-width: 0; align-self: center; font-size: 12px; line-height: 1.5; color: #fc6; }
+#hint.ok { color: #7d7; }
 #bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; }
 #bar button { min-width: 72px; font-size: 14px; }
 #rec { width: 60px; min-width: 60px !important; height: 60px; border-radius: 50%; background: #e33; border: 4px solid #fff; }
@@ -58,7 +60,8 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
     <div id="timer">● 00:00</div>
   </div>
   <div id="typeRow">
-    <textarea id="input" placeholder="여기에 타이핑하면 영상에 찍혀요" autocomplete="off" autocorrect="off"></textarea>
+    <textarea id="input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+    <div id="hint"></div>
     <button id="clear">지움</button>
   </div>
   <div id="bar">
@@ -118,7 +121,7 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
 
 <div class="overlay" id="start">
   <h1>TadakCam</h1>
-  <p>영상을 찍으면서 타이핑한 글자를<br>화면에 함께 녹화합니다.</p>
+  <p>타건 영상을 찍으면서 친 글자를<br>화면에 함께 녹화합니다.</p>
   <button class="primary" id="startBtn">카메라 켜기</button>
   <button class="langBtn"></button>
   <p id="error" style="color:#f88;font-size:14px"></p>
@@ -154,7 +157,7 @@ const PRESETS = {
   '흑백': { sat: -100, contrast: 15 },
 };
 const DEFAULTS = { res: '1080', ratio: '9:16', mirror: false, facing: 'environment', color: { ...ZERO },
-  tSize: 6, tColor: '#ffffff', tStyle: 'shadow', tFont: 'sans-serif', tHide: '0', tCursor: true, x: 0.5, y: 0.75 };
+  tSize: 6, tColor: '#ffffff', tStyle: 'shadow', tFont: 'sans-serif', tHide: '0', tCursor: true, x: 0.5, y: 0.25 };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('tadakcam') || '{}') }; } catch (e) {}
 S.color = { ...ZERO, ...S.color };
@@ -163,7 +166,9 @@ const save = () => { try { localStorage.setItem('tadakcam', JSON.stringify(S)); 
 /* ---------- 언어 (한국어 / English) ---------- */
 const EN = {
   '화질': 'Quality', '전환': 'Flip', '지움': 'Clear', '색보정': 'Color', '글자': 'Text', '닫기': 'Close',
-  '녹화': 'Record', '여기에 타이핑하면 영상에 찍혀요': 'Type here — it appears in your video',
+  '녹화': 'Record',
+  '블루투스·C타입 키보드를 연결하고 아무 키나 눌러 보세요': 'Connect a Bluetooth or USB-C keyboard and press any key',
+  '키보드 연결됨 · Ctrl(⌘)+Enter 녹화 · Esc 지움': 'Keyboard ready · Ctrl(⌘)+Enter record · Esc clear',
   '해상도': 'Resolution', '화면 비율': 'Aspect', '좌우 반전': 'Mirror',
   '세로 9:16 (숏폼·릴스)': 'Vertical 9:16 (Shorts, Reels)', '가로 16:9 (유튜브)': 'Wide 16:9 (YouTube)',
   '세로 4:5 (인스타)': 'Vertical 4:5 (Instagram)', '정사각 1:1': 'Square 1:1',
@@ -172,7 +177,7 @@ const EN = {
   '글꼴': 'Font', '고딕': 'Sans', '명조': 'Serif', '타자기': 'Typewriter', '자동 지움': 'Auto clear', '안 함': 'Off',
   '3초 뒤': 'After 3 s', '5초 뒤': 'After 5 s', '10초 뒤': 'After 10 s', '커서 표시': 'Cursor',
   '글자 위치는 화면을 손가락으로 끌어서 옮기세요.': 'Drag on the picture to move the text.',
-  '영상을 찍으면서 타이핑한 글자를': 'Type while you film,', '화면에 함께 녹화합니다.': 'and the words are recorded in the video.',
+  '타건 영상을 찍으면서 친 글자를': 'Film your keyboard typing,', '화면에 함께 녹화합니다.': 'and the words are recorded in the video.',
   '카메라 켜기': 'Start camera', '사진첩에 저장 / 공유': 'Save / Share', '파일로 내려받기': 'Download file', '다시 찍기': 'Record again',
   '밝기': 'Brightness', '대비': 'Contrast', '채도': 'Saturation', '색온도': 'Warmth', '색조': 'Tint',
   '어두운 곳': 'Shadows', '밝은 곳': 'Highlights', '주변 어둡게': 'Vignette',
@@ -203,7 +208,7 @@ function setLang(next) {
   lang = next;
   document.documentElement.lang = lang;
   for (const [n, ko] of texts) n.nodeValue = t(ko);
-  input.placeholder = t('여기에 타이핑하면 영상에 찍혀요');
+  showHint();
   $('rec').setAttribute('aria-label', t('녹화'));
   document.querySelectorAll('.langBtn').forEach(b => b.textContent = lang === 'ko' ? 'EN' : '한국어');
   $('error').textContent = '';
@@ -348,7 +353,7 @@ async function openCamera() {
   const needAudio = !audioTrack || audioTrack.readyState !== 'live';
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints(), audio: needAudio });
+    stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints(), audio: needAudio && { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   } catch (e) {
     if (!needAudio) throw e;
     stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints() });
@@ -372,6 +377,7 @@ $('startBtn').onclick = async () => {
     resizeCanvas();
     await openCamera();
     $('start').hidden = true;
+    focusInput();
     requestAnimationFrame(frame);
   } catch (e) { $('error').textContent = cameraError(e); }
 };
@@ -390,7 +396,7 @@ async function startRecording() {
     .find(t => MediaRecorder.isTypeSupported(t));
   const bps = Math.min(Math.max(view.width * view.height * 30 * 0.13, 4e6), 40e6);
   try {
-    recorder = new MediaRecorder(stream, { ...(type && { mimeType: type }), videoBitsPerSecond: bps });
+    recorder = new MediaRecorder(stream, { ...(type && { mimeType: type }), videoBitsPerSecond: bps, audioBitsPerSecond: 192000 });
     chunks = [];
     recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
     recorder.onstop = () => { stream.getTracks().forEach(t => t.stop()); finish(); };
@@ -434,7 +440,7 @@ $('rec').onclick = () => recorder?.state === 'recording' ? stopRecording() : sta
 $('share').onclick = () => navigator.share({ files: [file] }).catch(e => {
   if (e.name !== 'AbortError') alert(t('공유할 수 없어요. "파일로 내려받기"를 눌러 주세요.'));
 });
-$('again').onclick = () => { $('playback').pause(); $('result').hidden = true; video.play(); };
+$('again').onclick = () => { $('playback').pause(); $('result').hidden = true; video.play(); focusInput(); };
 // 앱을 벗어나면 화면이 멈추므로 녹화를 마무리하고, 돌아오면 카메라를 다시 켠다
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return stopRecording();
@@ -449,6 +455,25 @@ input.addEventListener('input', () => lastTyped = performance.now());
 input.addEventListener('compositionstart', () => composing = true);
 input.addEventListener('compositionend', () => { composing = false; lastTyped = performance.now(); });
 $('clear').onclick = () => { input.value = ''; };
+
+/* ---------- 연결한 키보드 ---------- */
+let hasKeyboard = false;
+function showHint() {
+  $('hint').textContent = t(hasKeyboard ? '키보드 연결됨 · Ctrl(⌘)+Enter 녹화 · Esc 지움' : '블루투스·C타입 키보드를 연결하고 아무 키나 눌러 보세요');
+  $('hint').classList.toggle('ok', hasKeyboard);
+}
+const busy = () => !$('start').hidden || !$('result').hidden || !!document.querySelector('.sheet.open');
+const focusInput = () => { if (!busy()) input.focus({ preventScroll: true }); };
+document.addEventListener('keydown', e => {
+  if (e.code && !hasKeyboard) { hasKeyboard = true; showHint(); }
+  if (!$('start').hidden || !$('result').hidden) return;
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!e.repeat) $('rec').click(); return; }
+  if (e.key === 'Escape') { e.preventDefault(); input.value = ''; closeSheets(); focusInput(); return; }
+  if (document.activeElement !== input) { closeSheets(); focusInput(); }
+  // 글자는 항상 맨 끝에 이어 쓴다
+  if (/^(Arrow|Home|End|Page)/.test(e.key) || e.key === 'Tab') e.preventDefault();
+});
+document.addEventListener('pointerup', () => setTimeout(focusInput));
 // 타이핑 중에 버튼을 눌러도 키보드가 내려가지 않게
 for (const id of ['rec', 'clear']) $(id).addEventListener('pointerdown', e => e.preventDefault());
 
@@ -466,7 +491,7 @@ view.addEventListener('pointercancel', () => drag = null);
 const closeSheets = () => document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open'));
 for (const [btn, sheet] of [['openQuality', 'quality'], ['openColor', 'color'], ['openText', 'textSheet']])
   $(btn).onclick = () => { const was = $(sheet).classList.contains('open'); closeSheets(); input.blur(); if (!was) $(sheet).classList.add('open'); };
-document.querySelectorAll('.close').forEach(b => b.onclick = closeSheets);
+document.querySelectorAll('.close').forEach(b => b.onclick = () => { closeSheets(); focusInput(); });
 
 for (const [key, label, min, max] of COLOR) {
   const row = document.createElement('label'); row.className = 'row';
