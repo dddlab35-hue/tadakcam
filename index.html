@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TadakCam">
+<meta name="theme-color" content="#000000">
+<title>TadakCam</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { background: #000; color: #fff; overflow: hidden; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+#app { position: fixed; left: 0; right: 0; top: 0; height: 100%; display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+button, select { font: inherit; color: #fff; background: #222; border: 0; border-radius: 10px; padding: 9px 12px; }
+button:disabled, select:disabled { opacity: .35; }
+#top { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 13px; }
+#info { flex: 1; text-align: center; color: #aaa; font-size: 12px; }
+#stage { flex: 1; min-height: 0; position: relative; }
+#view { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; touch-action: none; }
+#timer { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: #e33; border-radius: 8px; padding: 2px 10px; font-size: 14px; display: none; pointer-events: none; }
+#typeRow { display: flex; gap: 6px; padding: 6px 8px 0; }
+#input { flex: 1; min-width: 0; height: 42px; resize: none; background: #1c1c1c; color: #fff; border: 1px solid #444; border-radius: 10px; padding: 9px 10px; font-family: inherit; font-size: 16px; line-height: 1.4; }
+#bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; }
+#bar button { min-width: 72px; font-size: 14px; }
+#rec { width: 60px; min-width: 60px !important; height: 60px; border-radius: 50%; background: #e33; border: 4px solid #fff; }
+#rec.on { border-radius: 14px; }
+.sheet { display: none; position: absolute; left: 0; right: 0; bottom: 0; max-height: 75%; overflow-y: auto; background: rgba(18,18,18,.92); border-radius: 16px 16px 0 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); z-index: 10; }
+.sheet.open { display: block; }
+.sheet h2 { font-size: 15px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.row { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
+.row > span:first-child { width: 86px; flex: none; }
+.row input[type=range] { flex: 1; min-width: 0; }
+.row select { flex: 1; }
+.row input[type=checkbox] { width: 22px; height: 22px; }
+.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
+.chips button { flex: none; font-size: 13px; }
+.overlay { position: absolute; inset: 0; z-index: 20; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center; }
+.overlay[hidden] { display: none; }
+.primary { background: #2d7ff9; font-size: 17px; padding: 13px 26px; }
+#result video { max-width: 100%; max-height: 60%; min-height: 0; }
+a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; text-decoration: none; }
+#cam { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<div id="app">
+  <div id="top">
+    <button id="openQuality">화질</button>
+    <div id="info"></div>
+    <button id="flip">전환</button>
+    <button class="langBtn"></button>
+  </div>
+  <div id="stage">
+    <canvas id="view"></canvas>
+    <div id="timer">● 00:00</div>
+  </div>
+  <div id="typeRow">
+    <textarea id="input" placeholder="여기에 타이핑하면 영상에 찍혀요" autocomplete="off" autocorrect="off"></textarea>
+    <button id="clear">지움</button>
+  </div>
+  <div id="bar">
+    <button id="openColor">색보정</button>
+    <button id="rec" aria-label="녹화"></button>
+    <button id="openText">글자</button>
+  </div>
+
+  <div class="sheet" id="quality">
+    <h2>화질 <button class="close">닫기</button></h2>
+    <div class="row"><span>해상도</span><select id="res">
+      <option value="720">HD (720p)</option>
+      <option value="1080">FHD (1080p)</option>
+      <option value="1440">QHD (1440p)</option>
+      <option value="2160">4K (2160p)</option>
+    </select></div>
+    <div class="row"><span>화면 비율</span><select id="ratio">
+      <option value="9:16">세로 9:16 (숏폼·릴스)</option>
+      <option value="16:9">가로 16:9 (유튜브)</option>
+      <option value="4:5">세로 4:5 (인스타)</option>
+      <option value="1:1">정사각 1:1</option>
+    </select></div>
+    <div class="row"><span>좌우 반전</span><input type="checkbox" id="mirror"></div>
+    <p style="font-size:12px;color:#999">4K·QHD는 휴대폰 성능에 따라 끊길 수 있어요. 처음에는 FHD를 권합니다.</p>
+  </div>
+
+  <div class="sheet" id="color">
+    <h2>색보정 <button class="close">닫기</button></h2>
+    <div class="chips" id="presets"></div>
+    <div id="sliders"></div>
+  </div>
+
+  <div class="sheet" id="textSheet">
+    <h2>글자 <button class="close">닫기</button></h2>
+    <div class="row"><span>크기</span><input type="range" id="tSize" min="3" max="14" step="0.5"></div>
+    <div class="row"><span>글자 색</span><input type="color" id="tColor"></div>
+    <div class="row"><span>모양</span><select id="tStyle">
+      <option value="shadow">그림자</option>
+      <option value="outline">테두리</option>
+      <option value="box">검은 배경 상자</option>
+    </select></div>
+    <div class="row"><span>글꼴</span><select id="tFont">
+      <option value="sans-serif">고딕</option>
+      <option value="serif">명조</option>
+      <option value="monospace">타자기</option>
+    </select></div>
+    <div class="row"><span>자동 지움</span><select id="tHide">
+      <option value="0">안 함</option>
+      <option value="3">3초 뒤</option>
+      <option value="5">5초 뒤</option>
+      <option value="10">10초 뒤</option>
+    </select></div>
+    <div class="row"><span>커서 표시</span><input type="checkbox" id="tCursor"></div>
+    <p style="font-size:12px;color:#999">글자 위치는 화면을 손가락으로 끌어서 옮기세요.</p>
+  </div>
+</div>
+
+<div class="overlay" id="start">
+  <h1>TadakCam</h1>
+  <p>영상을 찍으면서 타이핑한 글자를<br>화면에 함께 녹화합니다.</p>
+  <button class="primary" id="startBtn">카메라 켜기</button>
+  <button class="langBtn"></button>
+  <p id="error" style="color:#f88;font-size:14px"></p>
+</div>
+
+<div class="overlay" id="result" hidden>
+  <video id="playback" controls playsinline></video>
+  <button class="primary" id="share">사진첩에 저장 / 공유</button>
+  <a class="btn" id="download">파일로 내려받기</a>
+  <button id="again">다시 찍기</button>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const video = $('cam'), view = $('view'), ctx = view.getContext('2d'), input = $('input');
+const glCanvas = document.createElement('canvas');
+
+/* ---------- 설정 ---------- */
+const COLOR = [
+  ['bright', '밝기', -100, 100], ['contrast', '대비', -100, 100], ['sat', '채도', -100, 100],
+  ['temp', '색온도', -100, 100], ['tint', '색조', -100, 100], ['shadow', '어두운 곳', -100, 100],
+  ['highlight', '밝은 곳', -100, 100], ['vignette', '주변 어둡게', 0, 100],
+];
+const ZERO = Object.fromEntries(COLOR.map(c => [c[0], 0]));
+const PRESETS = {
+  '원본': {},
+  '화사하게': { bright: 12, contrast: 5, sat: 12, shadow: 25 },
+  '따뜻하게': { temp: 30, sat: 8, bright: 4 },
+  '시원하게': { temp: -28, contrast: 8 },
+  '선명하게': { contrast: 22, sat: 25 },
+  '필름': { contrast: -10, sat: -15, temp: 14, shadow: 30, highlight: -20, vignette: 35 },
+  '흑백': { sat: -100, contrast: 15 },
+};
+const DEFAULTS = { res: '1080', ratio: '9:16', mirror: false, facing: 'environment', color: { ...ZERO },
+  tSize: 6, tColor: '#ffffff', tStyle: 'shadow', tFont: 'sans-serif', tHide: '0', tCursor: true, x: 0.5, y: 0.75 };
+let S = { ...DEFAULTS };
+try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('tadakcam') || '{}') }; } catch (e) {}
+S.color = { ...ZERO, ...S.color };
+const save = () => { try { localStorage.setItem('tadakcam', JSON.stringify(S)); } catch (e) {} };
+
+/* ---------- 언어 (한국어 / English) ---------- */
+const EN = {
+  '화질': 'Quality', '전환': 'Flip', '지움': 'Clear', '색보정': 'Color', '글자': 'Text', '닫기': 'Close',
+  '녹화': 'Record', '여기에 타이핑하면 영상에 찍혀요': 'Type here — it appears in your video',
+  '해상도': 'Resolution', '화면 비율': 'Aspect', '좌우 반전': 'Mirror',
+  '세로 9:16 (숏폼·릴스)': 'Vertical 9:16 (Shorts, Reels)', '가로 16:9 (유튜브)': 'Wide 16:9 (YouTube)',
+  '세로 4:5 (인스타)': 'Vertical 4:5 (Instagram)', '정사각 1:1': 'Square 1:1',
+  '4K·QHD는 휴대폰 성능에 따라 끊길 수 있어요. 처음에는 FHD를 권합니다.': '4K and QHD may stutter on some phones. Start with FHD.',
+  '크기': 'Size', '글자 색': 'Color', '모양': 'Style', '그림자': 'Shadow', '테두리': 'Outline', '검은 배경 상자': 'Black box',
+  '글꼴': 'Font', '고딕': 'Sans', '명조': 'Serif', '타자기': 'Typewriter', '자동 지움': 'Auto clear', '안 함': 'Off',
+  '3초 뒤': 'After 3 s', '5초 뒤': 'After 5 s', '10초 뒤': 'After 10 s', '커서 표시': 'Cursor',
+  '글자 위치는 화면을 손가락으로 끌어서 옮기세요.': 'Drag on the picture to move the text.',
+  '영상을 찍으면서 타이핑한 글자를': 'Type while you film,', '화면에 함께 녹화합니다.': 'and the words are recorded in the video.',
+  '카메라 켜기': 'Start camera', '사진첩에 저장 / 공유': 'Save / Share', '파일로 내려받기': 'Download file', '다시 찍기': 'Record again',
+  '밝기': 'Brightness', '대비': 'Contrast', '채도': 'Saturation', '색온도': 'Warmth', '색조': 'Tint',
+  '어두운 곳': 'Shadows', '밝은 곳': 'Highlights', '주변 어둡게': 'Vignette',
+  '원본': 'Original', '화사하게': 'Bright', '따뜻하게': 'Warm', '시원하게': 'Cool', '선명하게': 'Vivid', '필름': 'Film', '흑백': 'B&W',
+  '저장': 'Output', '카메라': 'Camera',
+  '이 휴대폰 브라우저는 색보정을 지원하지 않아요.': 'This browser does not support color correction.',
+  '이 브라우저는 녹화를 지원하지 않아요.': 'This browser does not support recording.',
+  '마이크를 쓸 수 없어 소리 없이 녹화됩니다.': 'Microphone unavailable. Recording without sound.',
+  '카메라는 https 주소에서만 켜집니다.': 'The camera only works on an https address.',
+  '카메라 권한이 거부됐어요. 브라우저 설정에서 카메라·마이크를 허용해 주세요.': 'Camera permission denied. Allow camera and microphone in your browser settings.',
+  '카메라를 켤 수 없어요: ': 'Cannot start the camera: ',
+  '녹화 중 오류: ': 'Recording error: ', '알 수 없음': 'unknown',
+  '녹화를 시작할 수 없어요. 해상도를 낮춰 보세요.': 'Cannot start recording. Try a lower resolution.',
+  '녹화된 내용이 없어요.': 'Nothing was recorded.',
+  '공유할 수 없어요. "파일로 내려받기"를 눌러 주세요.': 'Cannot share. Tap "Download file" instead.',
+};
+let lang;
+const t = ko => lang === 'en' ? (EN[ko] ?? ko) : ko;
+const texts = []; // 화면의 고정 문구와 원래 한국어
+function collectTexts() {
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) {
+    const ko = n.nodeValue.trim();
+    if (EN[ko]) texts.push([n, ko]);
+  }
+}
+function setLang(next) {
+  lang = next;
+  document.documentElement.lang = lang;
+  for (const [n, ko] of texts) n.nodeValue = t(ko);
+  input.placeholder = t('여기에 타이핑하면 영상에 찍혀요');
+  $('rec').setAttribute('aria-label', t('녹화'));
+  document.querySelectorAll('.langBtn').forEach(b => b.textContent = lang === 'ko' ? 'EN' : '한국어');
+  $('error').textContent = '';
+}
+
+/* ---------- 색보정 (WebGL) ---------- */
+let gl, U = {};
+function initGL() {
+  gl = glCanvas.getContext('webgl', { antialias: false, alpha: false });
+  if (!gl) throw new Error(t('이 휴대폰 브라우저는 색보정을 지원하지 않아요.'));
+  const vs = `attribute vec2 p; varying vec2 uv; varying vec2 sp;
+    uniform vec2 scale; uniform float mirror;
+    void main(){ sp = p; vec2 q = p * scale; q.x *= mirror;
+      uv = vec2(q.x * .5 + .5, .5 - q.y * .5); gl_Position = vec4(p, 0., 1.); }`;
+  const fs = `precision mediump float; varying vec2 uv; varying vec2 sp; uniform sampler2D tex;
+    uniform float bright, contrast, sat, temp, tint, shadow, highlight, vignette;
+    void main(){
+      vec3 c = texture2D(tex, uv).rgb;
+      c *= 1. + bright * .5;
+      c.r *= 1. + temp * .2; c.b *= 1. - temp * .2; c.g *= 1. - tint * .15;
+      float l = dot(c, vec3(.2126, .7152, .0722));
+      c += shadow * .25 * (1. - smoothstep(0., .6, l));
+      c += highlight * .25 * smoothstep(.4, 1., l);
+      c = (c - .5) * (1. + contrast * .6) + .5;
+      l = dot(c, vec3(.2126, .7152, .0722));
+      c = mix(vec3(l), c, 1. + sat);
+      c *= 1. - vignette * .8 * smoothstep(.4, 1.4, length(sp));
+      gl_FragColor = vec4(clamp(c, 0., 1.), 1.);
+    }`;
+  const shader = (type, src) => {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, vs));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  const p = gl.getAttribLocation(prog, 'p');
+  gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+    [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  for (const n of ['scale', 'mirror', ...COLOR.map(c => c[0])]) U[n] = gl.getUniformLocation(prog, n);
+}
+
+function outputSize() {
+  const short = +S.res, [a, b] = S.ratio.split(':').map(Number);
+  const even = n => Math.round(n / 2) * 2;
+  return a <= b ? [short, even(short * b / a)] : [even(short * a / b), short];
+}
+function resizeCanvas() {
+  const [w, h] = outputSize();
+  if (view.width !== w || view.height !== h) {
+    view.width = glCanvas.width = w; view.height = glCanvas.height = h;
+  }
+}
+
+/* ---------- 글자 ---------- */
+let lastTyped = 0, composing = false;
+function wrap(text, maxWidth) {
+  const lines = [];
+  for (const para of text.split('\n')) {
+    let line = '';
+    for (const word of para.split(/(\s+)/)) {
+      if (ctx.measureText(line + word).width <= maxWidth) { line += word; continue; }
+      if (line.trim()) { lines.push(line.trimEnd()); line = ''; }
+      if (/^\s+$/.test(word)) continue;
+      for (const ch of word) {
+        if (line && ctx.measureText(line + ch).width > maxWidth) { lines.push(line); line = ''; }
+        line += ch;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+function drawText(now) {
+  if (+S.tHide && input.value && !composing && now - lastTyped > S.tHide * 1000) input.value = '';
+  const typing = document.activeElement === input;
+  const cursor = S.tCursor && typing;
+  if (!input.value && !cursor) return;
+  const W = view.width, H = view.height;
+  const size = Math.round(Math.min(W, H) * S.tSize / 100);
+  ctx.font = `700 ${size}px ${S.tFont}`;
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
+  const lines = wrap(input.value, W * 0.88).slice(-5);
+  const lh = size * 1.35, widths = lines.map(l => ctx.measureText(l).width);
+  const block = lines.length * lh;
+  const top = Math.min(Math.max(S.y * H - block / 2, 0), H - block);
+  const boxW = Math.max(...widths);
+  const cx = Math.min(Math.max(S.x * W, boxW / 2 + size * .3), W - boxW / 2 - size * .3);
+  lines.forEach((line, i) => {
+    const x = cx - widths[i] / 2, y = top + lh * i + lh / 2;
+    ctx.save();
+    if (S.tStyle === 'box' && line) {
+      ctx.fillStyle = 'rgba(0,0,0,.6)';
+      ctx.fillRect(x - size * .25, y - lh / 2, widths[i] + size * .5, lh);
+    } else if (S.tStyle === 'outline') {
+      ctx.strokeStyle = '#000'; ctx.lineWidth = size * .18; ctx.strokeText(line, x, y);
+    } else if (S.tStyle === 'shadow') {
+      ctx.shadowColor = 'rgba(0,0,0,.85)'; ctx.shadowBlur = size * .2; ctx.shadowOffsetY = size * .06;
+    }
+    ctx.fillStyle = S.tColor; ctx.fillText(line, x, y);
+    if (cursor && i === lines.length - 1 && Math.floor(now / 500) % 2 === 0)
+      ctx.fillRect(x + widths[i] + size * .08, y - size * .55, size * .09, size * 1.1);
+    ctx.restore();
+  });
+}
+
+/* ---------- 화면 그리기 ---------- */
+let lastDraw = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now - lastDraw < 1000 / 31) return;
+  lastDraw = now;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || video.readyState < 2) return;
+  const W = view.width, H = view.height;
+  const va = vw / vh, ca = W / H;
+  gl.viewport(0, 0, W, H);
+  gl.uniform2f(U.scale, va > ca ? ca / va : 1, va > ca ? 1 : va / ca);
+  gl.uniform1f(U.mirror, S.mirror ? -1 : 1);
+  for (const [k] of COLOR) gl.uniform1f(U[k], S.color[k] / 100);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  ctx.drawImage(glCanvas, 0, 0);
+  drawText(performance.now());
+  $('info').textContent = `${t('저장')} ${W}×${H} · ${t('카메라')} ${vw}×${vh}`;
+}
+
+/* ---------- 카메라 ---------- */
+let videoStream, audioTrack;
+function videoConstraints() {
+  const long = Math.round(+S.res * 16 / 9);
+  return { facingMode: S.facing, width: { ideal: long }, height: { ideal: +S.res }, frameRate: { ideal: 30 } };
+}
+async function openCamera() {
+  videoStream?.getVideoTracks().forEach(t => t.stop());
+  const needAudio = !audioTrack || audioTrack.readyState !== 'live';
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints(), audio: needAudio });
+  } catch (e) {
+    if (!needAudio) throw e;
+    stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints() });
+    alert(t('마이크를 쓸 수 없어 소리 없이 녹화됩니다.'));
+  }
+  if (stream.getAudioTracks()[0]) audioTrack = stream.getAudioTracks()[0];
+  videoStream = new MediaStream(stream.getVideoTracks());
+  video.srcObject = videoStream;
+  await video.play();
+}
+function cameraError(e) {
+  if (!window.isSecureContext) return t('카메라는 https 주소에서만 켜집니다.');
+  if (e.name === 'NotAllowedError') return t('카메라 권한이 거부됐어요. 브라우저 설정에서 카메라·마이크를 허용해 주세요.');
+  return t('카메라를 켤 수 없어요: ') + (e.message || e.name);
+}
+$('startBtn').onclick = async () => {
+  $('error').textContent = '';
+  try {
+    if (!window.MediaRecorder) throw new Error(t('이 브라우저는 녹화를 지원하지 않아요.'));
+    if (!gl) initGL();
+    resizeCanvas();
+    await openCamera();
+    $('start').hidden = true;
+    requestAnimationFrame(frame);
+  } catch (e) { $('error').textContent = cameraError(e); }
+};
+$('flip').onclick = async () => {
+  S.facing = S.facing === 'user' ? 'environment' : 'user';
+  S.mirror = S.facing === 'user'; $('mirror').checked = S.mirror; save();
+  try { await openCamera(); } catch (e) { alert(cameraError(e)); }
+};
+
+/* ---------- 녹화 ---------- */
+let recorder, chunks = [], startedAt = 0, timerId, wakeLock, file, fileUrl;
+async function startRecording() {
+  const stream = view.captureStream(30);
+  if (audioTrack) stream.addTrack(audioTrack.clone());
+  const type = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+    .find(t => MediaRecorder.isTypeSupported(t));
+  const bps = Math.min(Math.max(view.width * view.height * 30 * 0.13, 4e6), 40e6);
+  try {
+    recorder = new MediaRecorder(stream, { ...(type && { mimeType: type }), videoBitsPerSecond: bps });
+    chunks = [];
+    recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
+    recorder.onstop = () => { stream.getTracks().forEach(t => t.stop()); finish(); };
+    recorder.onerror = e => { alert(t('녹화 중 오류: ') + (e.error?.message || t('알 수 없음'))); stopRecording(); };
+    recorder.start(1000);
+  } catch (e) { alert(t('녹화를 시작할 수 없어요. 해상도를 낮춰 보세요.') + '\n' + e.message); return; }
+  startedAt = Date.now();
+  $('timer').style.display = 'block'; $('rec').classList.add('on');
+  lock(true);
+  timerId = setInterval(() => {
+    const s = Math.floor((Date.now() - startedAt) / 1000);
+    $('timer').textContent = `● ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }, 250);
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {}
+}
+function stopRecording() {
+  if (recorder?.state !== 'recording') return;
+  recorder.stop();
+  clearInterval(timerId);
+  $('timer').style.display = 'none'; $('timer').textContent = '● 00:00'; $('rec').classList.remove('on');
+  lock(false);
+  wakeLock?.release().catch(() => {});
+}
+function lock(on) { for (const id of ['res', 'ratio', 'flip']) $(id).disabled = on; }
+function finish() {
+  if (!chunks.length) return alert(t('녹화된 내용이 없어요.'));
+  const type = recorder.mimeType || chunks[0].type;
+  const ext = type.includes('mp4') ? 'mp4' : 'webm';
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const name = `tadakcam_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${ext}`;
+  file = new File(chunks, name, { type: type.split(';')[0] });
+  if (fileUrl) URL.revokeObjectURL(fileUrl);
+  fileUrl = URL.createObjectURL(file);
+  $('playback').src = fileUrl;
+  $('download').href = fileUrl; $('download').download = name;
+  $('share').hidden = !navigator.canShare?.({ files: [file] });
+  input.blur();
+  $('result').hidden = false;
+}
+$('rec').onclick = () => recorder?.state === 'recording' ? stopRecording() : startRecording();
+$('share').onclick = () => navigator.share({ files: [file] }).catch(e => {
+  if (e.name !== 'AbortError') alert(t('공유할 수 없어요. "파일로 내려받기"를 눌러 주세요.'));
+});
+$('again').onclick = () => { $('playback').pause(); $('result').hidden = true; video.play(); };
+// 앱을 벗어나면 화면이 멈추므로 녹화를 마무리하고, 돌아오면 카메라를 다시 켠다
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return stopRecording();
+  if (!$('start').hidden) return;
+  const t = videoStream?.getVideoTracks()[0];
+  if (!t || t.readyState !== 'live' || t.muted) openCamera().catch(() => {});
+  else video.play();
+});
+
+/* ---------- 화면 조작 ---------- */
+input.addEventListener('input', () => lastTyped = performance.now());
+input.addEventListener('compositionstart', () => composing = true);
+input.addEventListener('compositionend', () => { composing = false; lastTyped = performance.now(); });
+$('clear').onclick = () => { input.value = ''; };
+// 타이핑 중에 버튼을 눌러도 키보드가 내려가지 않게
+for (const id of ['rec', 'clear']) $(id).addEventListener('pointerdown', e => e.preventDefault());
+
+let drag = null;
+view.addEventListener('pointerdown', e => { e.preventDefault(); drag = { px: e.clientX, py: e.clientY, x: S.x, y: S.y }; view.setPointerCapture(e.pointerId); });
+view.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const r = view.getBoundingClientRect(), clamp = v => Math.min(Math.max(v, 0), 1);
+  S.x = clamp(drag.x + (e.clientX - drag.px) / r.width);
+  S.y = clamp(drag.y + (e.clientY - drag.py) / r.height);
+});
+view.addEventListener('pointerup', () => { drag = null; save(); });
+view.addEventListener('pointercancel', () => drag = null);
+
+const closeSheets = () => document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open'));
+for (const [btn, sheet] of [['openQuality', 'quality'], ['openColor', 'color'], ['openText', 'textSheet']])
+  $(btn).onclick = () => { const was = $(sheet).classList.contains('open'); closeSheets(); input.blur(); if (!was) $(sheet).classList.add('open'); };
+document.querySelectorAll('.close').forEach(b => b.onclick = closeSheets);
+
+for (const [key, label, min, max] of COLOR) {
+  const row = document.createElement('label'); row.className = 'row';
+  row.innerHTML = `<span>${label}</span><input type="range" id="c_${key}" min="${min}" max="${max}">`;
+  $('sliders').append(row);
+  const el = row.querySelector('input'); el.value = S.color[key];
+  el.oninput = () => { S.color[key] = +el.value; save(); };
+}
+for (const [name, p] of Object.entries(PRESETS)) {
+  const b = document.createElement('button'); b.textContent = name;
+  b.onclick = () => { S.color = { ...ZERO, ...p }; for (const [k] of COLOR) $('c_' + k).value = S.color[k]; save(); };
+  $('presets').append(b);
+}
+for (const id of ['res', 'ratio', 'mirror', 'tSize', 'tColor', 'tStyle', 'tFont', 'tHide', 'tCursor']) {
+  const el = $(id), check = el.type === 'checkbox';
+  if (check) el.checked = S[id]; else el.value = S[id];
+  el.addEventListener(el.tagName === 'SELECT' || check ? 'change' : 'input', async () => {
+    S[id] = check ? el.checked : el.value; save();
+    if (id === 'res' || id === 'ratio') {
+      if (!gl) return;
+      resizeCanvas();
+      if (id === 'res') openCamera().catch(e => alert(cameraError(e)));
+    }
+  });
+}
+
+collectTexts();
+setLang(S.lang || (navigator.language.startsWith('ko') ? 'ko' : 'en'));
+document.querySelectorAll('.langBtn').forEach(b => b.onclick = () => { S.lang = lang === 'ko' ? 'en' : 'ko'; setLang(S.lang); save(); });
+
+// 휴대폰 키보드가 올라오면 그 위 영역에 맞춰 화면을 줄인다
+const vv = window.visualViewport;
+if (vv) {
+  const fit = () => { $('app').style.height = vv.height + 'px'; $('app').style.top = vv.offsetTop + 'px'; };
+  vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
+}
+window.addEventListener('beforeunload', e => { if (recorder?.state === 'recording') e.preventDefault(); });
+</script>
+</body>
+</html>
