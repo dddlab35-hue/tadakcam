@@ -1001,7 +1001,8 @@ function setKorean(on) {
 }
 // 처리한 키면 true
 function hangulKey(e) {
-  if (e.code === 'Lang1' || e.code === 'AltRight' || (e.code === 'Space' && (e.shiftKey || e.ctrlKey))) {
+  if (e.code === 'Lang1' || e.code === 'AltRight' || (e.code === 'Space' && (e.shiftKey || e.ctrlKey)) ||
+      (e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.metaKey)) {
     e.preventDefault(); if (!e.repeat) setKorean(!S.ko); return true;
   }
   if (!S.ko) return false;
