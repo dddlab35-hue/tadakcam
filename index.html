@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-title" content="TadakCam">
 <meta name="theme-color" content="#000000">
 <title>TadakCam</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@700&family=Nanum+Gothic:wght@700&family=Gowun+Dodum&family=Noto+Serif+KR:wght@700&family=Nanum+Myeongjo:wght@700&family=Gowun+Batang:wght@700&family=Jua&family=Do+Hyeon&family=Black+Han+Sans&family=Nanum+Pen+Script&family=Gaegu:wght@700&family=Hi+Melody&family=Gamja+Flower&family=Single+Day&family=Nanum+Gothic+Coding:wght@700&display=swap">
 <style>
@@ -182,6 +185,7 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
   <button class="primary" id="startBtn">카메라 켜기</button>
   <button class="langBtn"></button>
   <p id="error" style="color:#f88;font-size:14px"></p>
+  <p id="install" style="color:#aaa;font-size:13px">앱으로 설치: Safari에서 열고 공유 버튼 → 홈 화면에 추가</p>
 </div>
 
 <div class="overlay" id="result" hidden>
@@ -248,7 +252,7 @@ const EN = {
   '글꼴': 'Font', '고딕': 'Sans', '명조': 'Serif', '타자기': 'Typewriter', '자동 지움': 'Auto clear', '안 함': 'Off',
   '3초 뒤': 'After 3 s', '5초 뒤': 'After 5 s', '10초 뒤': 'After 10 s', '커서 표시': 'Cursor', '오타 교정': 'Autocorrect',
   '타건 영상을 찍으면서 친 글자를': 'Film your keyboard typing,', '화면에 함께 녹화합니다.': 'and the words are recorded in the video.',
-  '카메라 켜기': 'Start camera', '사진첩에 저장 / 공유': 'Save / Share', '파일로 내려받기': 'Download file', '다시 찍기': 'Record again',
+  '카메라 켜기': 'Start camera', '앱으로 설치: Safari에서 열고 공유 버튼 → 홈 화면에 추가': 'Install: open in Safari, tap Share → Add to Home Screen', '사진첩에 저장 / 공유': 'Save / Share', '파일로 내려받기': 'Download file', '다시 찍기': 'Record again',
   '밝기': 'Brightness', '대비': 'Contrast', '채도': 'Saturation', '색온도': 'Warmth', '색조': 'Tint',
   '어두운 곳': 'Shadows', '밝은 곳': 'Highlights', '주변 어둡게': 'Vignette',
   '원본': 'Original', '화사하게': 'Bright', '따뜻하게': 'Warm', '시원하게': 'Cool', '선명하게': 'Vivid', '필름': 'Film', '흑백': 'B&W',
@@ -616,6 +620,7 @@ function cameraError(e) {
   if (e.name === 'NotAllowedError') return t('카메라 권한이 거부됐어요. 브라우저 설정에서 카메라·마이크를 허용해 주세요.');
   return t('카메라를 켤 수 없어요: ') + (e.message || e.name);
 }
+if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) $('install').hidden = true;
 $('startBtn').onclick = async () => {
   $('error').textContent = '';
   try {
@@ -680,6 +685,8 @@ function finish() {
   $('playback').src = fileUrl;
   $('download').href = fileUrl; $('download').download = name;
   $('share').hidden = !navigator.canShare?.({ files: [file] });
+  // 설치한 아이폰 앱에서는 내려받기 화면에서 못 돌아올 수 있어, 공유가 되면 공유만 보인다
+  $('download').style.display = navigator.standalone && !$('share').hidden ? 'none' : '';
   input.blur();
   $('result').hidden = false;
 }
