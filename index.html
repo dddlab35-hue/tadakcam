@@ -292,7 +292,7 @@ const EN = {
   '뽀얗게': 'Smooth', '뽀얗기 정도': 'Smoothing',
   '크기': 'Size', '글자 색': 'Color', '색 자동 변화': 'Color cycle', '★ 세팅': '★ Sets', '내 세팅': 'My settings', '지금 설정 저장': 'Save current settings', '글자·색·화살표·화질·색보정 설정을 통째로 저장합니다. 친 글자는 저장하지 않습니다.': 'Saves text, colors, arrow, quality and color correction. Typed words are not saved.', '세팅 이름 (같은 이름이면 덮어씁니다)': 'Name (same name overwrites)', '세팅': 'Set', '세팅을 지울까요?': '— delete this set?', '화면에서 고른 색': 'From screen area', '화면에서 색 뽑기': 'Pick from screen', '네모': 'Box', '자유 모양': 'Freehand', '색을 뽑을 곳을 손가락으로 둘러 그려 주세요': 'Circle the area to pick colors', '바뀌는 주기': 'Change every', '글자마다 흐르듯': 'Letter by letter', '시간마다 전체': 'Timed, all text', '단어마다': 'Each word', '문장마다': 'Each sentence', '줄마다 (Enter)': 'Each line (Enter)', '바뀌는 시간': 'Interval', '초': ' s', '색을 뽑았어요': 'Colors picked', '색을 뽑을 곳을 손가락으로 끌어 주세요': 'Drag over the area to pick colors', '끄기': 'Off', '크리스마스': 'Christmas', '내 사진의 색': 'From my photo', '색 뽑을 사진': 'Photo for colors', '사진 고르기': 'Choose photo', '사진을 읽지 못했어요. 다른 사진을 골라 주세요.': 'Could not read that photo. Try another.', '모양': 'Style', '그림자': 'Shadow', '테두리': 'Outline',
   '글꼴': 'Font', '고딕': 'Sans', '명조': 'Serif', '타자기': 'Typewriter', '자동 지움': 'Auto clear', '안 함': 'Off',
-  '3초 뒤': 'After 3 s', '5초 뒤': 'After 5 s', '10초 뒤': 'After 10 s', '커서 표시': 'Cursor', '타자 점수 (Enter 3번)': 'Typing score (Enter ×3)', '따라 칠 문장': 'Sentence to type', '없음 (자유롭게)': 'None (free)', '크리스마스 (한글)': 'Christmas (Korean)', '크리스마스 (영어)': 'Christmas (English)', '직접 입력': 'My own', '따라 칠 문장을 넣어 주세요': 'Enter a sentence to type', '타닥 장인': 'Master', '타닥 고수': 'Pro', '타닥 중수': 'Good', '타닥 새싹': 'Rookie', '점': ' pts', '오타': 'Typos', '고친 횟수': 'Fixes', '오타·빠짐': 'Wrong/missing', '분당': 'Per min', '타': ' keys', '다시 치면 새 게임': 'Type to play again', '오타 교정': 'Autocorrect',
+  '3초 뒤': 'After 3 s', '5초 뒤': 'After 5 s', '10초 뒤': 'After 10 s', '커서 표시': 'Cursor', '타자 점수 (Enter 3번)': 'Typing score (Enter ×3)', '따라 칠 문장': 'Sentence to type', '없음 (자유롭게)': 'None (free)', '크리스마스 (한글)': 'Christmas (Korean)', '크리스마스 (영어)': 'Christmas (English)', '직접 입력': 'My own', '따라 칠 문장을 넣어 주세요': 'Enter a sentence to type', '타닥 장인': 'Master', '타닥 고수': 'Pro', '타닥 중수': 'Good', '타닥 새싹': 'Rookie', '점': ' pts', '오타': 'Typos', '고친 횟수': 'Fixes', '오타·빠짐': 'Wrong/missing', '분당': 'Per min', '타': ' keys', 'Enter 다시 도전 · 두 번 다른 문장': 'Enter: retry · twice: next sentence', 'Enter 다시 도전': 'Enter: retry', '오타 교정': 'Autocorrect',
   '타건 영상을 찍으면서 친 글자를': 'Film your keyboard typing,', '화면에 함께 녹화합니다.': 'and the words are recorded in the video.',
   '카메라 켜기': 'Start camera', '앱으로 설치: Safari에서 열고 공유 버튼 → 홈 화면에 추가': 'Install: open in Safari, tap Share → Add to Home Screen', '사진첩에 저장 / 공유': 'Save / Share', '파일로 내려받기': 'Download file', '다시 찍기': 'Record again',
   '밝기': 'Brightness', '대비': 'Contrast', '채도': 'Saturation', '색온도': 'Warmth', '색조': 'Tint',
@@ -1204,7 +1204,17 @@ for (const [key, text] of Object.entries(GOALS)) {
 }
 const goal = () => !S.game ? '' : S.goalPick === 'my' ? S.goalText : GOALS[S.goalPick] || '';
 let round = { start: 0, last: 0, fixes: 0 }, enters = [], result = null;
-const newRound = () => { round = { start: 0, last: 0, fixes: 0 }; enters = []; result = null; };
+let againTimer = 0; // 점수판에서 Enter 를 한 번 눌렀는지 두 번 눌렀는지 기다리는 시간
+const newRound = () => { round = { start: 0, last: 0, fixes: 0 }; enters = []; result = null; clearTimeout(againTimer); againTimer = 0; };
+function playAgain(another) {
+  if (another && S.goalPick) { // 같은 언어의 다음 문장
+    const keys = Object.keys(GOALS), en = k => k === 'en' || /^e\d/.test(k);
+    const same = keys.filter(k => en(k) === en(S.goalPick));
+    S.goalPick = $('goalPick').value = same[(same.indexOf(S.goalPick) + 1) % same.length];
+    save();
+  }
+  input.value = ''; run = []; newRound();
+}
 // 타수: 한글은 누른 자판 수대로
 function strokes(text) {
   let n = 0;
@@ -1237,11 +1247,20 @@ function finishRound() {
 }
 // Enter 세 번으로 끝낸 키면 true
 function gameKey(e) {
-  if (!S.game || e.repeat) return false;
-  if (result) { // 점수가 뜬 뒤 다시 치면 새 판
-    if (e.key === 'Enter' || e.key === 'Shift') return e.key === 'Enter' && (e.preventDefault(), true);
+  if (!S.game) return false;
+  if (result) { // 점수판: Enter 한 번은 다시 도전, 두 번은 다른 문장. 글자를 치면 바로 새 판
+    if (e.key === 'Shift' || (e.key === 'Enter' && (e.shiftKey || e.ctrlKey || e.metaKey))) return false;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      // 끝낼 때 Enter 를 더 눌러도 바로 넘어가지 않게 잠깐 무시
+      if (e.repeat || performance.now() - result.at < 700) return true;
+      if (againTimer) playAgain(true);
+      else againTimer = setTimeout(() => playAgain(false), 500);
+      return true;
+    }
     input.value = ''; run = []; newRound();
   }
+  if (e.repeat) return false;
   const now = performance.now();
   if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
     enters = [...enters.filter(t => now - t < 1200), now];
@@ -1280,7 +1299,7 @@ function drawGame(now) {
     line(`${s}${t('점')}`, -100, 170, '#ff7fb0');
     line(`${t(goal() ? '오타·빠짐' : '오타')} ${result.wrong} · ${t('고친 횟수')} ${result.fixes}`, 60, 44);
     line(`${t('분당')} ${result.speed}${t('타')} · ${result.sec}${t('초')}`, 135, 44);
-    line(t('다시 치면 새 게임'), 250, 30, '#aab');
+    line(t(S.goalPick ? 'Enter 다시 도전 · 두 번 다른 문장' : 'Enter 다시 도전'), 250, 30, '#aab');
   }
   ctx.restore();
 }
@@ -1483,7 +1502,7 @@ $('saveMine').onclick = () => {
 showMine();
 
 /* ---------- 새 버전 확인: 휴대폰이 예전 화면을 붙들고 있으면 새로 불러온다 ---------- */
-const BUILD = '12-25 v2'; // 배포할 때마다 올린다
+const BUILD = '12-25 v3'; // 배포할 때마다 올린다
 $('build').textContent = BUILD;
 async function checkVersion() {
   if ($('start').hidden || getComputedStyle($('start')).display === 'none') return; // 촬영 중에는 건드리지 않는다
