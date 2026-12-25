@@ -1048,9 +1048,9 @@ $('aTip').checked = S.aTip; $('aTip').onchange = () => { S.aTip = $('aTip').chec
 for (const id of ['aColor', 'aSize', 'aAlpha']) { $(id).value = S[id]; $(id).oninput = () => { S[id] = $(id).value; save(); }; }
 
 /* ---------- 화면 조작 ---------- */
-input.addEventListener('input', e => { lastTyped = performance.now(); if (!e.isComposing) autocorrect(); loadFont(); });
+input.addEventListener('input', e => { lastTyped = performance.now(); if (!e.isComposing) { rejoin(); autocorrect(); } loadFont(); });
 input.addEventListener('compositionstart', () => composing = true);
-input.addEventListener('compositionend', () => { composing = false; lastTyped = performance.now(); oldLength = input.value.length - 1; autocorrect(); });
+input.addEventListener('compositionend', () => { composing = false; lastTyped = performance.now(); rejoin(); oldLength = input.value.length - 1; autocorrect(); });
 $('clear').onclick = () => { input.value = ''; };
 
 /* ---------- 앱 자체 한글 입력 (두벌식) ---------- */
@@ -1085,6 +1085,24 @@ function compose(jamos) {
   return out;
 }
 let run = [], runBase = '';
+// 일부 휴대폰(아이폰 등)은 한글을 합치지 않고 'ㅌ','ㅏ'처럼 따로 넣는다. 마지막 두 글자를 다시 합쳐 준다.
+const unpair = (table, j) => Object.keys(table).find(k => table[k] === j) || j;
+function split(ch) {
+  const c = ch.charCodeAt(0) - 0xAC00;
+  if (c < 0 || c > 11171) return ch;
+  return CHO[c / 588 | 0] + unpair(VPAIR, JUNG[c % 588 / 28 | 0]) + unpair(CPAIR, JONG[c % 28]);
+}
+let joinLength = 0;
+function rejoin() {
+  const v = input.value.normalize('NFC'), grew = input.value.length > joinLength;
+  joinLength = input.value.length;
+  if (!grew || input.selectionEnd !== input.value.length) return;
+  const m = /([ㄱ-ㅣ가-힣])([ㄱ-ㅣ])$/.exec(v);
+  const joined = m ? v.slice(0, -2) + compose([...split(m[1]) + m[2]]) : v;
+  if (joined === input.value) return;
+  input.value = joined; joinLength = joined.length;
+  input.setSelectionRange(joined.length, joined.length);
+}
 function setKorean(on) {
   S.ko = on; run = []; save();
   $('hanyeong').textContent = on ? '한' : 'A';
@@ -1465,7 +1483,7 @@ $('saveMine').onclick = () => {
 showMine();
 
 /* ---------- 새 버전 확인: 휴대폰이 예전 화면을 붙들고 있으면 새로 불러온다 ---------- */
-const BUILD = '12-25 v1'; // 배포할 때마다 올린다
+const BUILD = '12-25 v2'; // 배포할 때마다 올린다
 $('build').textContent = BUILD;
 async function checkVersion() {
   if ($('start').hidden || getComputedStyle($('start')).display === 'none') return; // 촬영 중에는 건드리지 않는다
