@@ -210,7 +210,7 @@ const EN = {
   '세로 9:16 (숏폼·릴스)': 'Vertical 9:16 (Shorts, Reels)', '가로 16:9 (유튜브)': 'Wide 16:9 (YouTube)',
   '세로 4:5 (인스타)': 'Vertical 4:5 (Instagram)', '정사각 1:1': 'Square 1:1',
   '4K·QHD는 휴대폰 성능에 따라 끊길 수 있어요. 처음에는 FHD를 권합니다.': '4K and QHD may stutter on some phones. Start with FHD.',
-  '흐린 유리': 'Frosted', '단색': 'Solid', '편지지': 'Letter', '책': 'Book', '스프링 노트': 'Notebook', '메모지': 'Sticky note',
+  '펼친 책': 'Open book', '흐린 유리': 'Frosted', '단색': 'Solid', '편지지': 'Letter', '책': 'Book', '스프링 노트': 'Notebook', '메모지': 'Sticky note',
   '말풍선': 'Bubble', '컴퓨터 창': 'Window', '글자만': 'Text only', '줄 수': 'Lines', '1줄': '1 line', '2줄': '2 lines', '3줄': '3 lines',
   '4줄': '4 lines', '5줄': '5 lines', '배경 색': 'Fill color', '투명하게': 'See-through', '진하기': 'Opacity', '영역 너비': 'Width',
   '둥근 모서리': 'Corners', '글자 효과': 'Effect', '없음': 'None', '정렬': 'Align', '왼쪽': 'Left', '가운데': 'Center',
@@ -363,6 +363,7 @@ const PANELS = {
   solid:  ['단색',      { bgColor: '#1f2430', bgClear: false, bgAlpha: 80, tColor: '#ffffff', tStyle: 'none' }],
   letter: ['편지지',    { bgColor: '#fff8e7', bgClear: false, bgAlpha: 85, tColor: '#3a2e22', tStyle: 'none' }],
   book:   ['책',        { bgColor: '#fbf6ea', bgClear: false, bgAlpha: 85, tColor: '#2b2b2b', tStyle: 'none' }],
+  openbook: ['펼친 책',  { bgColor: '#fbf5e6', bgClear: false, bgAlpha: 85, tColor: '#2b2b2b', tStyle: 'none' }],
   spring: ['스프링 노트', { bgColor: '#ffffff', bgClear: false, bgAlpha: 85, tColor: '#1d3557', tStyle: 'none' }],
   memo:   ['메모지',    { bgColor: '#ffe97a', bgClear: false, bgAlpha: 85, tColor: '#3d3300', tStyle: 'none' }],
   bubble: ['말풍선',    { bgColor: '#ffffff', bgClear: false, bgAlpha: 85, tColor: '#111111', tStyle: 'none' }],
@@ -440,6 +441,34 @@ function drawPanel(x, y, w, h, u, head, pad, lh, lines) {
     for (let i = 1; i <= 3; i++) {
       ctx.beginPath(); ctx.moveTo(x + w - u * .14 * i, y + u * .25); ctx.lineTo(x + w - u * .14 * i, y + h - u * .25); ctx.stroke();
     }
+  } else if (kind === 'openbook') {
+    const mid = x + w / 2, e = u * .35;
+    // 한쪽 페이지: 가운데 접힌 곳으로 살짝 휘어 들어간다
+    const page = (side, dy) => {
+      const outer = mid + side * w / 2;
+      ctx.beginPath(); ctx.moveTo(mid, y + e + dy);
+      ctx.bezierCurveTo(mid + side * w * .12, y - e * .6 + dy, mid + side * w * .3, y - e * .2 + dy, outer, y + e * .3 + dy);
+      ctx.lineTo(outer, y + h - e * .3 + dy);
+      ctx.bezierCurveTo(mid + side * w * .3, y + h - e * .8 + dy, mid + side * w * .12, y + h - e * 1.2 + dy, mid, y + h + e * .4 + dy);
+      ctx.closePath();
+    };
+    ctx.globalAlpha = alpha;
+    ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = u * .5; ctx.shadowOffsetY = u * .2;
+    ctx.fillStyle = '#7a4a2b'; box(x - u * .3, y, w + u * .6, h + u * .65, round * .4 + u * .15); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    for (const side of [-1, 1]) {
+      // 아래에 겹친 종이 두 장
+      for (const dy of [u * .36, u * .18]) {
+        page(side, dy); ctx.fillStyle = '#e8dcc0'; ctx.fill();
+        ctx.strokeStyle = 'rgba(120,90,60,.5)'; ctx.lineWidth = line * .5; ctx.stroke();
+      }
+      page(side, 0); ctx.fillStyle = S.bgColor; ctx.fill();
+      const g = ctx.createLinearGradient(mid, 0, mid + side * u * 1.4, 0);
+      g.addColorStop(0, 'rgba(90,60,30,.4)'); g.addColorStop(.35, 'rgba(90,60,30,.12)'); g.addColorStop(1, 'rgba(90,60,30,0)');
+      ctx.fillStyle = g; ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(90,60,30,.6)'; ctx.lineWidth = line;
+    ctx.beginPath(); ctx.moveTo(mid, y + e); ctx.lineTo(mid, y + h + e * .4); ctx.stroke();
   } else if (kind === 'spring') {
     fill(); rules('rgba(90,130,210,.4)');
     ctx.lineWidth = u * .13; ctx.strokeStyle = '#8b9099'; ctx.fillStyle = 'rgba(0,0,0,.45)';
@@ -479,13 +508,16 @@ function drawText(now) {
   const w = W * S.bgWidth / 100, h = head + pad * 2 + lh * rows;
   const clamp = (v, max) => Math.min(Math.max(v, 0), Math.max(max, 0));
   const x = Math.round(clamp(S.x * W - w / 2, W - w)), y = Math.round(clamp(S.y * H - h / 2, H - h));
-  const inner = w - padL - padR;
-  const lines = wrap(input.value, inner).slice(-rows);
+  const open = S.panel === 'openbook';
+  const inner = open ? w / 2 - padL - padR : w - padL - padR;
+  const all = wrap(input.value, inner), per = open ? rows * 2 : rows;
+  const lines = open ? all.slice(Math.floor((all.length - 1) / per) * per) : all.slice(-rows);
   if (panel) drawPanel(x, y, Math.round(w), Math.round(h), u, head, pad, lh, rows);
   ctx.font = font;
   lines.forEach((text, i) => {
     const tw = ctx.measureText(text).width;
-    const tx = x + padL + (S.tAlign === 'center' ? (inner - tw) / 2 : 0), ty = y + head + pad + lh * i + lh / 2;
+    const col = open && i >= rows ? w / 2 : 0, row = open ? i % rows : i;
+    const tx = x + col + padL + (S.tAlign === 'center' ? (inner - tw) / 2 : 0), ty = y + head + pad + lh * row + lh / 2;
     ctx.save();
     if (S.tStyle === 'outline') {
       ctx.strokeStyle = '#000'; ctx.lineWidth = u * .18; ctx.strokeText(text, tx, ty);
