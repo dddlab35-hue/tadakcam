@@ -782,8 +782,15 @@ function findFingertip() {
   let angle = .5 * Math.atan2(2 * xy, xx - yy), ux = Math.cos(angle), uy = Math.sin(angle);
   const [ex, ey] = mean(edge);
   if ((mx - ex) * ux + (my - ey) * uy < 0) { ux = -ux; uy = -uy; }
-  let best = -1e9, tip = null;
-  for (const [x, y] of pts) { const v = (x - mx) * ux + (y - my) * uy; if (v > best) { best = v; tip = [x, y]; } }
+  let best = -1e9;
+  for (const [x, y] of pts) best = Math.max(best, (x - mx) * ux + (y - my) * uy);
+  const tip = mean(pts.filter(([x, y]) => (x - mx) * ux + (y - my) * uy > best - 3)); // 손끝 둥근 면의 가운데
+  // 손가락에 평행하게: 손끝에서 조금 떨어진 마디의 가운데와 손끝을 잇는다 (손바닥은 제외)
+  const ring = pts.filter(([x, y]) => { const d = Math.hypot(x - tip[0], y - tip[1]); return d > 14 && d <= 26; });
+  if (ring.length > 8) {
+    const [nx, ny] = mean(ring), n = Math.hypot(tip[0] - nx, tip[1] - ny);
+    if (n > 8) { ux = (tip[0] - nx) / n; uy = (tip[1] - ny) / n; }
+  }
   return { base: { x: (tip[0] - ux * 12) / W, y: (tip[1] - uy * 12) / H }, tip: { x: (tip[0] + .5) / W, y: (tip[1] + .5) / H } };
 }
 
@@ -801,7 +808,7 @@ function detect(now) {
   const pointing = (r.worldLandmarks || []).map(isPointing);
   const sideOk = n => S.aWhen === 'any' || palmFacing(r.landmarks[n], r.handednesses[n][0].categoryName) === (S.aWhen === 'palm');
   const i = pointing.findIndex((ok, n) => ok && sideOk(n));
-  const found = i >= 0 ? { base: r.landmarks[i][5], tip: r.landmarks[i][8] }
+  const found = i >= 0 ? { base: r.landmarks[i][6], tip: r.landmarks[i][8] }
     : S.aTip ? findFingertip() : null;
   const state = found ? (i >= 0 ? 2 : 4) : pointing.some(Boolean) ? 3 : r.landmarks.length ? 1 : 0;
   if (state !== handState) { handState = state; showHint(); }
