@@ -152,6 +152,7 @@ a.btn { color: #fff; background: #222; border-radius: 10px; padding: 11px 18px; 
     </select></div>
     <div class="row"><span>커서 표시</span><input type="checkbox" id="tCursor"></div>
     <p style="font-size:12px;color:#999">타이핑 영역은 화면을 손가락으로 끌어서 옮기세요.</p>
+    <button id="resetText" style="width:100%;margin-top:8px">글자 초기화</button>
   </div>
 </div>
 
@@ -210,7 +211,7 @@ const EN = {
   '세로 9:16 (숏폼·릴스)': 'Vertical 9:16 (Shorts, Reels)', '가로 16:9 (유튜브)': 'Wide 16:9 (YouTube)',
   '세로 4:5 (인스타)': 'Vertical 4:5 (Instagram)', '정사각 1:1': 'Square 1:1',
   '4K·QHD는 휴대폰 성능에 따라 끊길 수 있어요. 처음에는 FHD를 권합니다.': '4K and QHD may stutter on some phones. Start with FHD.',
-  '펼친 책': 'Open book', '흐린 유리': 'Frosted', '단색': 'Solid', '편지지': 'Letter', '책': 'Book', '스프링 노트': 'Notebook', '메모지': 'Sticky note',
+  '글자 초기화': 'Reset text', '펼친 책': 'Open book', '흐린 유리': 'Frosted', '단색': 'Solid', '편지지': 'Letter', '책': 'Book', '스프링 노트': 'Notebook', '메모지': 'Sticky note',
   '말풍선': 'Bubble', '컴퓨터 창': 'Window', '글자만': 'Text only', '줄 수': 'Lines', '1줄': '1 line', '2줄': '2 lines', '3줄': '3 lines',
   '4줄': '4 lines', '5줄': '5 lines', '배경 색': 'Fill color', '투명하게': 'See-through', '진하기': 'Opacity', '영역 너비': 'Width',
   '둥근 모서리': 'Corners', '글자 효과': 'Effect', '없음': 'None', '정렬': 'Align', '왼쪽': 'Left', '가운데': 'Center',
@@ -738,6 +739,16 @@ for (const [id, [name, preset]] of Object.entries(PANELS)) {
 }
 markPanel();
 loadFont();
+// 친 글자를 비우고 글자 설정(모양·색·글꼴·위치)을 처음 상태로
+$('resetText').onclick = () => {
+  input.value = '';
+  for (const k of ['panel', 'bgColor', 'bgClear', 'bgAlpha', 'bgWidth', 'bgRadius', 'tSize', 'tColor', 'tStyle', 'tAlign', 'tLines', 'tFont', 'tHide', 'tCursor', 'x', 'y']) {
+    S[k] = DEFAULTS[k];
+    const el = $(k);
+    if (el) { if (el.type === 'checkbox') el.checked = S[k]; else el.value = S[k]; }
+  }
+  save(); markPanel();
+};
 for (const id of ['res', 'ratio', 'mirror', 'tSize', 'tColor', 'tStyle', 'tFont', 'tHide', 'tCursor',
   'tLines', 'tAlign', 'bgColor', 'bgClear', 'bgAlpha', 'bgWidth', 'bgRadius']) {
   const el = $(id), check = el.type === 'checkbox';
