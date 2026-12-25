@@ -745,7 +745,8 @@ function findFingertip() {
   for (let i = 0; i < W * H; i++) {
     const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
     const cb = 128 - .1687 * r - .3313 * g + .5 * b, cr = 128 + .5 * r - .4187 * g - .0813 * b;
-    skin[i] = cb > 77 && cb < 127 && cr > 135 && cr < 175 && r > 60 ? 1 : 0;
+    // 조명 받은 크림색 키캡이 살색으로 섞이지 않게 붉은 기가 분명한 것만
+    skin[i] = cb > 77 && cb < 127 && cr > 144 && cr < 180 && r > 60 && r - b > r * .22 ? 1 : 0;
   }
   const blobs = [];
   for (let i = 0; i < W * H; i++) {
