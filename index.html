@@ -1206,15 +1206,17 @@ const goal = () => !S.game ? '' : S.goalPick === 'my' ? S.goalText : GOALS[S.goa
 let round = { start: 0, last: 0, fixes: 0 }, enters = [], result = null;
 let againTimer = 0; // 점수판에서 Enter 를 한 번 눌렀는지 두 번 눌렀는지 기다리는 시간
 const newRound = () => { round = { start: 0, last: 0, fixes: 0 }; enters = []; result = null; clearTimeout(againTimer); againTimer = 0; };
+// 다음 문장: 한영 상태가 '한'이면 한글, 'A'면 영어
+function nextSentence() {
+  const list = Object.keys(GOALS).filter(k => (k === 'en' || /^e\d/.test(k)) !== S.ko);
+  S.goalPick = $('goalPick').value = list[(list.indexOf(S.goalPick) + 1) % list.length];
+  save();
+}
 function playAgain(another) {
-  if (another && S.goalPick) { // 같은 언어의 다음 문장
-    const keys = Object.keys(GOALS), en = k => k === 'en' || /^e\d/.test(k);
-    const same = keys.filter(k => en(k) === en(S.goalPick));
-    S.goalPick = $('goalPick').value = same[(same.indexOf(S.goalPick) + 1) % same.length];
-    save();
-  }
+  if (another && S.goalPick) nextSentence();
   input.value = ''; run = []; newRound();
 }
+let idleEnter = 0;
 // 타수: 한글은 누른 자판 수대로
 function strokes(text) {
   let n = 0;
@@ -1263,6 +1265,11 @@ function gameKey(e) {
   if (e.repeat) return false;
   const now = performance.now();
   if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+    if (!input.value) { // 아직 안 친 대기 상태: 두 번 누르면 다른 문장
+      e.preventDefault();
+      if (now - idleEnter < 600) { idleEnter = 0; nextSentence(); newRound(); } else idleEnter = now;
+      return true;
+    }
     enters = [...enters.filter(t => now - t < 1200), now];
     if (enters.length < 3) return false;
     e.preventDefault(); enters = []; finishRound(); return true;
@@ -1502,7 +1509,7 @@ $('saveMine').onclick = () => {
 showMine();
 
 /* ---------- 새 버전 확인: 휴대폰이 예전 화면을 붙들고 있으면 새로 불러온다 ---------- */
-const BUILD = '12-25 v3'; // 배포할 때마다 올린다
+const BUILD = '12-25 v4'; // 배포할 때마다 올린다
 $('build').textContent = BUILD;
 async function checkVersion() {
   if ($('start').hidden || getComputedStyle($('start')).display === 'none') return; // 촬영 중에는 건드리지 않는다
