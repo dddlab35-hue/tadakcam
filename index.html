@@ -463,15 +463,22 @@ function showSwatches() {
     return el;
   }));
 }
-// 글자 위치 o 에서 쓸 색
+// 두 색을 t(0~1)만큼 부드럽게 섞는다
+function mix(a, b, t) {
+  const e = t * t * (3 - 2 * t), A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16);
+  return '#' + [16, 8, 0].map(k => Math.round((A >> k & 255) * (1 - e) + (B >> k & 255) * e).toString(16).padStart(2, '0')).join('');
+}
+const born = new Map(); // 단어·문장·줄이 처음 나타난 시각
+// 글자 위치 o 에서 쓸 색. 항상 앞 색에서 다음 색으로 서서히 넘어간다
 function colorAt(palette, value, o, now) {
-  const ms = Math.max(.2, +S.tSec) * 1000, before = value.slice(0, o), count = re => (before.match(re) || []).length;
-  const k = S.tEvery === 'time' ? Math.floor(now / ms)
-    : S.tEvery === 'word' ? count(/\S+\s+/g)
-    : S.tEvery === 'sentence' ? count(/[.!?…]+(?=\s)|\n/g)
-    : S.tEvery === 'line' ? count(/\n/g)
-    : Math.floor(now / ms) + count(/\S/g);
-  return palette[k % palette.length];
+  const ms = Math.max(.2, +S.tSec) * 1000, len = palette.length, before = value.slice(0, o), count = re => (before.match(re) || []).length;
+  if (S.tEvery === 'time' || S.tEvery === 'letter') {
+    const phase = now / ms + (S.tEvery === 'letter' ? count(/\S/g) * .35 : 0), k = Math.floor(phase);
+    return mix(palette[k % len], palette[(k + 1) % len], phase - k);
+  }
+  const k = S.tEvery === 'word' ? count(/\S+\s+/g) : S.tEvery === 'sentence' ? count(/[.!?…]+(?=\s)|\n/g) : count(/\n/g);
+  if (!born.has(k)) born.set(k, now);
+  return k ? mix(palette[(k - 1) % len], palette[k % len], Math.min(1, (now - born.get(k)) / 900)) : palette[0];
 }
 let picking = false, pickStart = null, pickArea = null;
 function placePickBox(e) {
@@ -635,6 +642,7 @@ function drawText(now) {
   if (panel) drawPanel(x, y, Math.round(w), Math.round(h), u, head, pad, lh, rows);
   ctx.font = font;
   const palette = S.tAuto === 'xmas' ? XMAS : S.tAuto !== 'off' ? S.tPalette : [], value = input.value;
+  if (!value) born.clear();
   let pos = 0; // 화면에 안 보이는 앞 줄까지 따라가며 각 줄이 원문의 어디인지 찾는다
   const starts = all.map(line => { const at = value.indexOf(line, pos); pos = at + line.length; return at; }).slice(open ? Math.floor((all.length - 1) / per) * per : -rows);
   lines.forEach((text, i) => {
