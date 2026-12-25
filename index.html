@@ -758,17 +758,26 @@ function findFingertip() {
     }
     if (pts.length > W * H * .004) blobs.push(pts);
   }
-  if (blobs.length !== 1 || blobs[0].length > W * H * .15) return null; // 여러 개면 타건 중인 손으로 본다
-  const pts = blobs[0].map(q => [q % W, (q / W) | 0]);
-  const edge = pts.filter(([x, y]) => x === 0 || y === 0 || x === W - 1 || y === H - 1);
-  if (!edge.length) return null;
+  // 책상·얼굴 같은 다른 살색이 있어도, 손가락처럼 생긴 덩어리가 딱 하나면 인정한다 (둘 이상이면 타건 중으로 본다)
   const mean = list => list.reduce((a, [x, y]) => [a[0] + x / list.length, a[1] + y / list.length], [0, 0]);
-  const [mx, my] = mean(pts);
-  let xx = 0, yy = 0, xy = 0;
-  for (const [x, y] of pts) { xx += (x - mx) ** 2; yy += (y - my) ** 2; xy += (x - mx) * (y - my); }
-  xx /= pts.length; yy /= pts.length; xy /= pts.length;
-  const root = Math.sqrt((xx - yy) ** 2 + 4 * xy * xy), big = (xx + yy + root) / 2, small = (xx + yy - root) / 2;
-  if (big < small * 3 || Math.sqrt(small) * 3.5 > Math.min(W, H) * .25) return null; // 길쭉하고 가늘어야 함
+  const fingers = blobs.map(blob => {
+    if (blob.length > W * H * .3) return null;
+    const pts = blob.map(q => [q % W, (q / W) | 0]);
+    const edge = pts.filter(([x, y]) => x === 0 || y === 0 || x === W - 1 || y === H - 1);
+    if (!edge.length) return null;
+    // 화면 양옆이나 위아래에 모두 걸치면 손가락이 아니라 책상·키보드 면이다
+    const on = (axis, v) => edge.some(q => q[axis] === v);
+    if ((on(0, 0) && on(0, W - 1)) || (on(1, 0) && on(1, H - 1))) return null;
+    const [mx, my] = mean(pts);
+    let xx = 0, yy = 0, xy = 0;
+    for (const [x, y] of pts) { xx += (x - mx) ** 2; yy += (y - my) ** 2; xy += (x - mx) * (y - my); }
+    xx /= pts.length; yy /= pts.length; xy /= pts.length;
+    const root = Math.sqrt((xx - yy) ** 2 + 4 * xy * xy), big = (xx + yy + root) / 2, small = (xx + yy - root) / 2;
+    if (big < small * 2.2 || Math.sqrt(small) * 3.5 > Math.min(W, H) * .45) return null; // 길쭉해야 함
+    return { pts, edge, mx, my, xx, yy, xy };
+  }).filter(Boolean);
+  if (fingers.length !== 1) return null;
+  const { pts, edge, mx, my, xx, yy, xy } = fingers[0];
   let angle = .5 * Math.atan2(2 * xy, xx - yy), ux = Math.cos(angle), uy = Math.sin(angle);
   const [ex, ey] = mean(edge);
   if ((mx - ex) * ux + (my - ey) * uy < 0) { ux = -ux; uy = -uy; }
@@ -792,7 +801,7 @@ function detect(now) {
   const sideOk = n => S.aWhen === 'any' || palmFacing(r.landmarks[n], r.handednesses[n][0].categoryName) === (S.aWhen === 'palm');
   const i = pointing.findIndex((ok, n) => ok && sideOk(n));
   const found = i >= 0 ? { base: r.landmarks[i][5], tip: r.landmarks[i][8] }
-    : S.aTip && !r.landmarks.length ? findFingertip() : null;
+    : S.aTip ? findFingertip() : null;
   const state = found ? (i >= 0 ? 2 : 4) : pointing.some(Boolean) ? 3 : r.landmarks.length ? 1 : 0;
   if (state !== handState) { handState = state; showHint(); }
   if (!found) {
